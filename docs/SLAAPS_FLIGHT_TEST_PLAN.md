@@ -17,11 +17,11 @@ What the tunnel would have given, and what replaces it:
 Only items that could lose the vehicle gate the first flight. Everything else below is deferred, not closed.
 
 Must close:
-1. **Hold-start fault (G0):** mitigated, not fixed, by `SLA_IN_AGE` 500 ms in profile C (data revision 11, kept in 13 and 15). The 33-minute
-   SiK soak would have had no holds; its largest gap was 336 ms against the new 480 ms trigger.
-2. **Final profile on the board:** `slaaps_vehicle.params` (revision 14: new packs, mass 2.238 kg, new inertia, `BAT1_CAPACITY` 2200,
-   with the approved timing windows), then the canard trims, then `slaaps_launch.params` (revision 15). Declare (`SLA_DATA_STATE 1`),
-   raise `SLA_CFG_APPLY`, reboot. Always reboot after any Bench session.
+1. **Hold-start fault (G0):** mitigated, not fixed, by `SLA_IN_AGE` 500 ms in profile C (data revision 11, kept in 13, 15 and
+   17). The 33-minute SiK soak would have had no holds; its largest gap was 336 ms against the new 480 ms trigger.
+2. **Final profile on the board:** `slaaps_vehicle.params` (revision 16: new packs, mass 2.238 kg, new inertia, `BAT1_CAPACITY` 2200,
+   rate limit `SLA_R/P/Y_MEAS_R` 30 rad/s, with the approved timing windows), then the canard trims, then `slaaps_launch.params`
+   (revision 17). Declare (`SLA_DATA_STATE 1`), raise `SLA_CFG_APPLY`, reboot. Always reboot after any Bench session.
 3. **Closed-loop sign check:** armed in Manual, tilt the vehicle by hand in roll, pitch and yaw; the canards must deflect to oppose
    each tilt.
 4. **Airspeed gate:** arm in the launcher stage, push the pitot past 13 m/s with a fan, see "launch airspeed reached, attitude authority
@@ -38,7 +38,8 @@ Must close:
      from about 1.8 m, full thrust, drag from the sheet's 76 m/s terminal speed, attitude held by inertia until the gate. The 13 m/s
      indicated gate (14.6 m/s true) opens about 0.6 s after release at 30 degrees (about 6 m downrange, 3 m up) and about 0.7 s at
      45 degrees (6 m downrange, 5 m up). At 30 degrees the thrust only just balances gravity vertically, so the vehicle barely climbs
-     before the gate; much below 30 degrees it sinks. Until the gate there is no attitude control.
+     before the gate; much below 30 degrees it sinks. Until the gate there is no attitude control. **Log 76 measured about 1.1 in
+     flight, not 1.97 (item 9).**
    - Gate: `SLA_LAUNCH_AS` 13 m/s indicated (revision 13, lead's decision; was 18). Authority there is small but helps deflect: modeled
      roll authority with the body is 1.1 times the EDF torque (break-even about 12.4 m/s), pitch and yaw about 0.27 of design. Expect a
      slow, lightly damped response until speed builds. In the hand, the EDF alone made the pitot read up to 5.9 m/s on the stand and
@@ -73,26 +74,85 @@ Must close:
      dropped, sinks toward the ground after release, rolls visibly before the gate, or "launch airspeed reached" is not seen within
      about 1.5 s of release (expected 0.6 to 0.7 s).
    - Density altitude: the site is near 7,700 ft. Do not launch on a noticeably hotter day than the thrust measurement without repeating it.
-7. **Roll before the gate (log 66): vanes added 2026-11-25, not yet verified.** In the first flight the vehicle rolled up at 19 to
-   20 rad/s^2 from the moment it cleared the rail, as modeled for the 0.05 N m EDF torque with nothing opposing it, and the 15 rad/s
-   state limit (`SLA_R_MEAS_R`) cut the EDF 0.9 s later. The lead has since added exhaust vanes to counter the torque; they have not
-   been run at full throttle with the vehicle free to roll. With the hand throw the thrower restrains roll until release and the gate
-   opens about 0.6 to 0.7 s later. Without the vanes, the torque at the new roll inertia (16 rad/s^2) would reach about 10 to 11 rad/s by
-   the gate: under the 15 rad/s cut, but far beyond what the canards can stop (roll authority at 13 m/s about 0.055 N m, barely above
-   the bare torque). Raising `SLA_R_MEAS_R` would only move the cut. To close: a logged EDF Bench run at full throttle with the vehicle
-   free to roll about its axis (on an axle or rollers, thrust taken by an axial stop), and a residual roll acceleration well under the
-   canards' authority at the gate. Proposed pass [lead]: under 3 rad/s^2 (about 0.01 N m, a fifth of the bare torque, about 2 rad/s
-   at the gate), in either direction, since vanes can over-correct. The thrower's grip at full throttle is a qualitative check only.
-8. **Post-crash re-entry (log 66).** After the impact the supervisor re-entered Manual twice (D5) while the vehicle lay on the ground,
-   the impact made the pitot read 18 to 20 m/s and opened the launch gate, and the EDF ran to full command for about 0.4 s from the
-   throttle stick (15.7 to 16.2 s) with the vehicle on its side. It stayed armed 8.6 s after impact. Procedure from now on: on any
-   "control lost" or at impact, throttle to the bottom and disarm from QGC at once (kill switch if needed); approach only when disarmed.
-   Firmware option for the lead: no D5 re-entry after a state-rejection fault in the launcher stage (stay in D3 until disarm).
+7. **Roll before the gate (logs 66 and 76): vanes added 2026-11-25, not yet verified.** In the first flight the vehicle rolled up at
+   19 to 20 rad/s^2 from the moment it cleared the rail, as modeled for the 0.05 N m EDF torque with nothing opposing it, and the
+   15 rad/s state limit (`SLA_R_MEAS_R`) cut the EDF 0.9 s later. In the hand throw (log 76) the roll came from the throw itself: 100 to
+   180 rad/s^2 while the hand still pushed, so the vehicle left the hand at about 14 rad/s and tripped 15 rad/s 0.15 s after release.
+   In about 30 ms of free flight at full thrust the residual was about +10 to +15 rad/s^2, opposite in sign to log 66: the vanes may
+   over-correct (too short a window to measure). The canards cannot stop a fast roll near the gate (roll authority at 13 m/s about
+   0.055 N m, at most about 18 rad/s^2). The lead raised `SLA_R/P/Y_MEAS_R` to 30 rad/s in data revisions 16 and 17 (2026-11-25): that
+   moves the cut, but does not let the canards stop a fast roll, and the gains were not analysed for a spinning vehicle. At 20 rad/s
+   the 50 ms servo lag is about 1 rad of roll, so pitch and yaw corrections land well off-axis. To close:
+   - A logged EDF Bench run at full throttle with the vehicle free to roll about its axis (on an axle or rollers, thrust taken by an
+     axial stop), with a residual roll acceleration well under the canards' authority at the gate. Proposed pass [lead]: under
+     3 rad/s^2 (about 0.01 N m, a fifth of the bare torque, about 2 rad/s at the gate), in either direction, since vanes can
+     over-correct. The thrower's grip at full throttle is a qualitative check only.
+   - A release that puts no roll in: a straight push along the vehicle's axis, no wrist twist. Practice throws with the EDF off and
+     the vehicle armed in Manual (or logging only); pass [lead]: roll rate under 3 rad/s at release in the log.
+8. **Post-crash re-entry (logs 66 and 76).** After the log 66 impact the supervisor re-entered Manual twice (D5) while the vehicle lay
+   on the ground, the impact made the pitot read 18 to 20 m/s and opened the launch gate, and the EDF ran to full command for about
+   0.4 s from the throttle stick (15.7 to 16.2 s) with the vehicle on its side. It stayed armed 8.6 s after impact. In log 76 the D5
+   re-entry started 13 ms before the impact and was rejected 1 s later; the EDF then stayed off (battery current -0.1 A) although the
+   throttle stick was at full from 62.8 to 66.7 s. The vehicle was still armed when the log ended, 32 s after impact. Procedure from
+   now on: on any "control lost" or at impact, throttle to the bottom and disarm from QGC at once (kill switch if needed); approach only
+   when disarmed. Firmware option for the lead: no D5 re-entry after a state-rejection fault in the launcher stage (stay in D3 until
+   disarm).
+9. **Thrust in flight (log 76): about 24 N, thrust to weight about 1.1, not 1.97.** Specific force along the thrust axis was about
+   10.8 m/s^2 in the 30 ms of free flight at full command (log 66: 10.5). The pack drew 57 A at 37.9 V, about 2.2 kW (log 66: 1.65 kW,
+   21 N). The 4.402 kg bench figure is not reached on the vehicle. Model (thrust held along the release attitude, as in item 6; it
+   reproduces item 6's 30 degree case), release at 9.5 m/s: at 36 degrees the gate opens at 0.8 s, peak 6 m, ground at 3.4 s, about
+   70 m out; at 45 degrees 1.0 s, 11 m, 4.5 s, about 90 m out. The vehicle cannot climb and lands well short of the net at 150 m.
+   To close: thrust and current on a stand with the installed EDF, duct, vanes, ESC and these packs, at the site's density altitude;
+   compare with the bench run behind the data sheet's 4.402 kg. Proposed pass [lead]: thrust to weight at least 1.8 at full command.
+10. **Pitot in flight (log 76).** For the 1.3 s after release the pitot read -8 to +6 m/s, sample to sample, while the EKF had the vehicle
+    at 8 to 10 m/s (indicated about 7 to 9). Readings below -5 m/s count as invalid, so the gate stays closed through them. In the
+    descent it read 12 to 15 m/s against about 9 to 10.5 expected. The gate would not have opened at the planned 0.6 to 0.7 s, and could
+    have opened on a false reading. Cause unknown; candidates are the throw's 5 g on the pitot tubing, the roll at up to 40 rad/s, and
+    the high angle of attack in the descent. To close: pitot readings against a reference with a fan, with the vehicle accelerated by
+    hand and spun on the item 7 rig; pass [lead]: within 2 m/s of the reference above 8 m/s.
+11. **EDF stop roll kick (logs 66 and 76).** Each time the EDF ramped off in 100 ms (`SLA_EDF_FALL` 10 per second) the airframe gained
+    about +20 to +24 rad/s of roll in about 0.1 s: log 66 went from -15.7 to +4.7 rad/s, log 76 from +16 to +40 rad/s. The sign matches
+    the rotor's spin (opposite the powered reaction torque in log 66), and the size matches the rotor's angular momentum
+    (about 0.06 to 0.075 N m s) going into the 0.0031 kg m^2 roll inertia as the ESC brakes. This is not yet bench-verified. The
+    planned 3 s throttle cut will give the same kick, and from a roll of more than about 6 rad/s it trips the 30 rad/s limit. To
+    close: check the Lucid ESC brake setting (a coasting rotor gives its momentum mostly to the air), measure the kick on the item 7 rig
+    by cutting the throttle from full, and choose a throttle-cut ramp (a slower `SLA_EDF_FALL`, or the pilot easing the stick down) that
+    keeps it under the canards' authority at burnout speed [lead]. The instant stop on a fault still kicks.
+12. **Kill switch.** `RC_MAP_KILL_SW` is 0 on the board (log 76), so no RC kill switch is mapped, although items 6 and 8 rely on one.
+    Pilot input is the QGC joystick: assign a joystick button to kill (or to disarm) in QGC and test it armed on the bench before the
+    next launch.
 
 Deferred, with the risk accepted for a short first flight in Manual: the hold-start root cause (a real dropout over 480 ms can still
-reach it); thrust curve and ESC endpoint calibration (full power at about 72% stick); barometer bias under power (height only);
-inertia (CAD, re-rotated for the 2026-11-25 sheet); pitot reference check; the deliberate G2 set (D1, D3 and D5 already seen on the
-board); the G4 road test; the low-authority seconds over the peak.
+reach it); thrust curve and ESC endpoint calibration (full power at about 72% stick; the thrust level itself is item 9); barometer
+bias under power (height only); inertia (CAD, re-rotated for the 2026-11-25 sheet); the static pitot reference check (the in-flight
+check is item 10); the deliberate G2 set (D1, D3 and D5 already seen on the board); the G4 road test; the low-authority seconds over
+the peak.
+
+## Second flight 2026-11-25 (log 76): first hand throw, crashed 2 s after release
+`test_data/Logs/Flight Testing/log_76_2026-11-25-14-53-10.ulg`, profile C revision 15 declared, firmware 3d7c2a7e01, new 10S packs,
+vanes fitted. Times are log time. PX4's "Failsafe activated: switching to RTL" did not cause the crash: it came 1.2 s after impact.
+- 51 to 57.7 s: throttle raised in steps in the hand. 57.77 s full stick; EDF at 2000 us by 57.98 s, 52 to 57 A, pack 41.8 to 37.9 V.
+- 58.02 to 58.22 s: the throw. Up to 56 m/s^2 (5.7 g) at the IMU, nose 37 to 43 degrees up; roll rate from 2 to 14 rad/s while the hand
+  still pushed (item 7). Release at about 9 to 10 m/s (EKF), nearly twice the modeled 5 m/s.
+- 58.227 s: roll rate 15.1 rad/s above `SLA_R_MEAS_R` 15. Worker status 6, `ManualWorker.hpp` line 241 (`_control.monitor`), the same
+  check as log 66: "control lost", canards held at trim, EDF ramped off by 58.34 s. Free-flight specific force at full command about
+  10.8 m/s^2 (item 9).
+- 58.27 to 58.37 s: as the EDF stopped, roll rate rose from 16 to 40 rad/s (up to about 390 rad/s^2; item 11). It decayed to about
+  24 rad/s by 59.5 s and stayed there, unpowered, to the impact. Pitch and yaw rates stayed under 4.3 rad/s.
+- The pilot held full throttle until 59.74 s, then 0.4 to 0.65 from 59.84 to 60.06 s, and full right roll stick from 59.58 s. None of
+  it reached the outputs (recovery state 2).
+- Peak about 3 m above the release point at about 59.0 s (EKF). The pitot never read the real airspeed (item 10).
+- 60.271 s: D5 "pilot input back, re-entering Manual". 60.284 s: impact about 18 m north-west of the release (EKF; about 21 m by GPS)
+  at about 13 m/s (8 m/s horizontal, 10 m/s down), at least 32 g (accelerometers clipped); a bounce at 60.71 s, about 18 g.
+- 61.280 s: re-entry rejected at `Slaaps.cpp` line 2914 (the 1 s re-entry preparation limit expired); flight stage reported 0.
+  `actuator_outputs` stops being published after 60.27 s.
+- 61.494 s: Manual's can-run went false, so PX4's mode requirement check (`mode_req_other` bit 23) fell back to RTL, its default.
+  The vehicle was on the ground; nothing was driven. After impact: item 8.
+- Passed in flight: pilot input (largest gap 200 ms, always valid), SiK (RSSI 138 to 177), state and pilot age at the fault (1.7 ms and
+  1.3 ms), angular acceleration (peak 395 rad/s^2 against `SLA_*_MEAS_A` 1000), pack (96% remaining, no warning), 5 V rail (5.18 V),
+  CPU (65%). EKF2 flagged bad vertical accelerometer data at the throw; the attitude solution stayed valid, and SLAAPS does not read
+  that flag. Distrust EKF height and velocity around the throw and the impact.
+- Not seen: log 66's "control lost" just after arming.
 
 ## First flight 2026-11-24 (log 66): crashed at rail exit
 `test_data/Logs/Flight Testing/log_66_2026-11-24-15-25-46.ulg`, profile C revision 13 declared, old 10S packs. Times are log time.
