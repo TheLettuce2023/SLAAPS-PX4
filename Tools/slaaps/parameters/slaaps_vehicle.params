@@ -166,7 +166,7 @@
 1	1	SLA_R_ATT_P	1.43	9
 1	1	SLA_R_RATE	2.0	9
 1	1	SLA_R_SP_ACC	116.47025	9
-1	1	SLA_R_MEAS_R	15.0	9
+1	1	SLA_R_MEAS_R	30.0	9
 1	1	SLA_R_MEAS_A	1000.0	9
 1	1	SLA_P_RATE_P	0.14713	9
 1	1	SLA_P_RATE_I	0.11782	9
@@ -177,7 +177,7 @@
 1	1	SLA_P_ATT_P	1.14	9
 1	1	SLA_P_RATE	1.0	9
 1	1	SLA_P_SP_ACC	18.98094	9
-1	1	SLA_P_MEAS_R	15.0	9
+1	1	SLA_P_MEAS_R	30.0	9
 1	1	SLA_P_MEAS_A	1000.0	9
 1	1	SLA_Y_RATE_P	0.14749	9
 1	1	SLA_Y_RATE_I	0.1181	9
@@ -188,7 +188,7 @@
 1	1	SLA_Y_ATT_P	1.14	9
 1	1	SLA_Y_RATE	1.0	9
 1	1	SLA_Y_SP_ACC	18.93572	9
-1	1	SLA_Y_MEAS_R	15.0	9
+1	1	SLA_Y_MEAS_R	30.0	9
 1	1	SLA_Y_MEAS_A	1000.0	9
 1	1	SLA_IN_SOURCE	2	6
 1	1	SLA_IN_AGE	300	6
@@ -254,6 +254,10 @@
 1	1	SLA_REC_HOLD	2.0	9
 1	1	SLA_REC_RAMP	0.5	9
 1	1	SLA_REC_THR	0.0	9
+# Data record 20261110 revision 16 (2026-11-25): revision 14 with SLA_R/P/Y_MEAS_R 30 rad/s (lead's decision; was 15). These are validity
+# bounds on the measured body rate, a modeled starting value with no analysis behind it. Both flights tripped 15 in roll and the trip cut
+# the EDF (logs 66 and 76). 30 sits above both trips and well under the gyro range (log 76 read 40 rad/s without clipping). The rate gains
+# were not analysed for a spinning vehicle. Not measured.
 # Data record 20261110 revision 14 (2026-11-25): revision 9 with the data sheet of 2026-11-25 (new packs, see the top of the file).
 # SLA_MASS, SLA_CG_X, EKF2_IMU_POS_X (IMU 8 mm aft of the CG) and SLA_I_* (CAD, rotated as before) from the sheet; SLA_EDF_T1..T4 linear to
 # the bench 4.402 kg (43.17 N) at 42 V. Pitch and yaw moment derivatives, uncertainties and M_SCALE x 0.98633 (canard arm 0.16373 / 0.166);
@@ -270,5 +274,5 @@
 # Revision 1 was declared Calibrated by the project lead, Kael Spry, 2026-11-10.
 # See docs/SLAAPS_DATA_RECORD.md for what it covers; modeled values stay modeled.
 1	1	SLA_DATA_REC	20261110	6
-1	1	SLA_DATA_REV	14	6
+1	1	SLA_DATA_REV	16	6
 1	1	SLA_DATA_STATE	0	6

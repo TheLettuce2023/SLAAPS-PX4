@@ -319,3 +319,26 @@ full command. The tunnel overlays (revisions 4 and 5) carry the old arm and iner
 Launch method changed 2026-11-25 (lead): a shallow hand throw (about 30 to 45 degrees) with the EDF at full before release, and exhaust
 vanes against the roll torque. No parameter changes: the launcher stage and the 13 m/s gate work the same for a throw. The rail
 figures above describe revision 15 as written; the throw figures are in the flight-test plan.
+
+## Revisions 16 and 17 (2026-11-25): rate limit 30 rad/s
+Base revision 16 = revision 14, and profile C revision 17 = revision 15, with `SLA_R_MEAS_R`, `SLA_P_MEAS_R` and `SLA_Y_MEAS_R` 30 rad/s
+(lead's decision; was 15). Profile C restates them so the load order does not matter. No other value changes.
+
+These are validity bounds on the measured body rate. A rate above them is treated as bad state data: "control lost", canards held, EDF
+off. 15 was a modeled starting value (`docs/PROJECT_CONTEXT.md`) with no analysis behind it. Both flights tripped it in roll:
+- Log 66: from the EDF torque, 0.9 s after rail exit.
+- Log 76 (first hand throw): the vehicle left the hand rolling at about 14 rad/s and tripped the limit 0.15 s after release.
+
+Each trip cut the EDF in the air, and the 100 ms EDF stop added about +20 to +24 rad/s of roll. 30 is above both trips. It is well under
+the gyro range: log 76 read 40 rad/s without clipping, and the ICM-45686 driver sets 4000 deg/s.
+
+The only validator check is that the limit is positive (`VehicleConfiguration.cpp`); the parameter allows up to 100.
+`slaaps_profile_check` was not run for this revision: no host toolchain was available on 2026-11-25. Run it on the merged load order
+before declaring.
+
+What it does not change, modeled:
+- The canards still cannot stop a fast roll near the 13 m/s gate. Roll authority there is about 0.055 N m, so at most about
+  18 rad/s^2 against 0.0031 kg m^2.
+- The rate gains were analysed for a non-spinning vehicle. At 20 rad/s the 50 ms servo lag is about 1 rad of roll, so pitch and yaw
+  corrections land well off-axis.
+- A throttle cut from a 16 rad/s roll gives about 40 rad/s and still trips 30.

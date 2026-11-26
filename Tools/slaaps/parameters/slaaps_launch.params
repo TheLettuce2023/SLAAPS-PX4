@@ -45,7 +45,15 @@
 # flight-test plan (log 66).
 # Launch method changed 2026-11-25 (lead), with no value changed: a shallow hand throw (30 to 45 degrees) with the EDF at full before release,
 # and exhaust vanes against the roll torque. The gate then opens about 0.6 to 0.7 s after release (modeled).
-# This file sets SLA_DATA_REV 15 and SLA_DATA_STATE 0: the lead must declare it (SLA_DATA_STATE 1) before Manual can arm.
+# Revision 17 (2026-11-25) = revision 15 with SLA_R/P/Y_MEAS_R 30 rad/s (lead's decision; was 15; base revision 16), restated here so the
+# load order does not matter. In the hand throw (log 76) the vehicle left the hand rolling at about 14 rad/s, tripped 15 rad/s 0.15 s after
+# release, and the fault cut the EDF in the air. The 100 ms EDF stop then added about +24 rad/s of roll (+20 in log 66); the planned 3 s
+# throttle cut will give the same kick, which would reach about 40 rad/s from a 16 rad/s roll and still trip 30. The rate gains were not
+# analysed for a spinning vehicle.
+# This file sets SLA_DATA_REV 17 and SLA_DATA_STATE 0: the lead must declare it (SLA_DATA_STATE 1) before Manual can arm.
+1	1	SLA_R_MEAS_R	30	9
+1	1	SLA_P_MEAS_R	30	9
+1	1	SLA_Y_MEAS_R	30	9
 1	1	SLA_IN_AGE	500	6
 1	1	SLA_FLT_STAGE	2	6
 1	1	SLA_LAUNCH_AS_I	0	6
@@ -53,7 +61,7 @@
 1	1	SLA_LAUNCH_AS	13	9
 1	1	SLA_SCH_EN	0	6
 1	1	SLA_MASS	2.238	9
-1	1	SLA_DATA_REV	15	6
+1	1	SLA_DATA_REV	17	6
 1	1	SLA_DATA_STATE	0	6
 1	1	SLA_AIRSPD	25	9
 1	1	SLA_C1_WASH	25	9
