@@ -40,6 +40,10 @@
 
 #include <px4_platform_common/getopt.h>
 
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+#include <lib/slaaps/Airframe.hpp>
+#endif
+
 #include <algorithm>
 #include <iostream>
 #include <string>
@@ -57,6 +61,17 @@ GZBridge::GZBridge(const std::string &world, const std::string &model_name) :
 
 GZBridge::~GZBridge()
 {
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+
+	for (GZMixingInterfaceSlaaps *bank : {_slaaps_main, _slaaps_aux}) {
+		if (bank) {
+			bank->stop();
+			delete bank;
+		}
+	}
+
+#endif
+
 	for (auto &sub_topic : _node.SubscribedTopics()) {
 		_node.Unsubscribe(sub_topic);
 	}
@@ -139,20 +154,35 @@ int GZBridge::init()
 		}
 	}
 
+	bool stock_outputs = true;
+
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+	// The dedicated SLAAPS airframe has only the PWM_MAIN and PWM_AUX banks that SLAAPS checks and commands, as on the
+	// board. None of the stock outputs start there, so nothing else can drive the canards or the EDF.
+	int32_t autostart{};
+	stock_outputs = param_get(param_find("SYS_AUTOSTART"), &autostart) != PX4_OK || autostart != slaaps::kAutostartId;
+
+	if (!stock_outputs && !initSlaapsOutputs()) {
+		PX4_ERR("failed to init SLAAPS outputs");
+		return PX4_ERROR;
+	}
+
+#endif
+
 	// ESC mixing interface
-	if (!_mixing_interface_esc.init(_model_name)) {
+	if (stock_outputs && !_mixing_interface_esc.init(_model_name)) {
 		PX4_ERR("failed to init ESC output");
 		return PX4_ERROR;
 	}
 
 	// Servo mixing interface
-	if (!_mixing_interface_servo.init(_model_name)) {
+	if (stock_outputs && !_mixing_interface_servo.init(_model_name)) {
 		PX4_ERR("failed to init servo output");
 		return PX4_ERROR;
 	}
 
 	// Wheel mixing interface
-	if (!_mixing_interface_wheel.init(_model_name)) {
+	if (stock_outputs && !_mixing_interface_wheel.init(_model_name)) {
 		PX4_ERR("failed to init motor output");
 		return PX4_ERROR;
 	}
@@ -180,6 +210,13 @@ void GZBridge::Run()
 		_mixing_interface_servo.stop();
 		_mixing_interface_wheel.stop();
 		_gimbal.stop();
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+
+		for (GZMixingInterfaceSlaaps *bank : {_slaaps_main, _slaaps_aux}) {
+			if (bank) { bank->stop(); }
+		}
+
+#endif
 
 		exit_and_cleanup(desc);
 		return;
@@ -195,6 +232,13 @@ void GZBridge::Run()
 		_mixing_interface_servo.updateParams();
 		_mixing_interface_wheel.updateParams();
 		_gimbal.updateParams();
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+
+		for (GZMixingInterfaceSlaaps *bank : {_slaaps_main, _slaaps_aux}) {
+			if (bank) { bank->updateParams(); }
+		}
+
+#endif
 	}
 
 	ScheduleDelayed(10_ms);
@@ -966,8 +1010,32 @@ int GZBridge::print_status()
 	PX4_INFO_RAW("Wheel outputs:\n");
 	_mixing_interface_wheel.mixingOutput().printStatus();
 
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+
+	if (_slaaps_main && _slaaps_aux) {
+		PX4_INFO_RAW("SLAAPS PWM_MAIN outputs:\n");
+		_slaaps_main->printStatus();
+		PX4_INFO_RAW("SLAAPS PWM_AUX outputs:\n");
+		_slaaps_aux->printStatus();
+		_slaaps_actuators.printStatus();
+	}
+
+#endif
+
 	return 0;
 }
+
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+bool GZBridge::initSlaapsOutputs()
+{
+	if (!_slaaps_actuators.init(_node, _model_name)) { return false; }
+
+	_slaaps_main = new GZMixingInterfaceSlaaps(_slaaps_actuators, GZMixingInterfaceSlaaps::Bank::Main);
+	_slaaps_aux = new GZMixingInterfaceSlaaps(_slaaps_actuators, GZMixingInterfaceSlaaps::Bank::Aux);
+
+	return _slaaps_main && _slaaps_aux && _slaaps_main->init() && _slaaps_aux->init();
+}
+#endif
 
 int GZBridge::custom_command(int argc, char *argv[])
 {

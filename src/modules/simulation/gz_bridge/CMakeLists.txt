@@ -53,6 +53,15 @@ if (gz-transport_FOUND)
     else()
         set(GZ_TRANSPORT_TARGET "gz-transport::core")
     endif()
+
+	# SLAAPS PWM_MAIN/PWM_AUX output banks, used on the dedicated SLAAPS airframe only.
+	set(slaaps_gz_srcs)
+	set(slaaps_gz_config)
+	if(CONFIG_SLAAPS_GZ_OUTPUTS)
+		set(slaaps_gz_srcs GZMixingInterfaceSlaaps.cpp GZMixingInterfaceSlaaps.hpp SlaapsGzConversion.hpp)
+		set(slaaps_gz_config slaaps_parameters.yaml)
+	endif()
+
 	px4_add_module(
 		MODULE modules__simulation__gz_bridge
 		MAIN gz_bridge
@@ -69,6 +78,7 @@ if (gz-transport_FOUND)
 			GZMixingInterfaceWheel.hpp
 			GZGimbal.cpp
 			GZGimbal.hpp
+			${slaaps_gz_srcs}
 		DEPENDS
 			drivers_accelerometer
 			drivers_gyroscope
@@ -82,6 +92,7 @@ if (gz-transport_FOUND)
 		MODULE_CONFIG
 			module.yaml
 			parameters.yaml
+			${slaaps_gz_config}
 	)
 
     target_include_directories(modules__simulation__gz_bridge

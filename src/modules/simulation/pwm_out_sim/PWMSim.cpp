@@ -52,6 +52,12 @@ PWMSim::PWMSim(bool hil_mode_enabled) :
 	_mixing_output.setAllMaxValues(PWM_SIM_PWM_MAX_MAGIC);
 
 	_mixing_output.setIgnoreLockdown(hil_mode_enabled);
+
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+	// gz_bridge owns the SLAAPS PWM_MAIN bank. This driver shares the PWM_MAIN prefix and always starts in SITL, so it
+	// must never claim the bank: a second bank endpoint would end the real owner's lifetime.
+	_mixing_output.excludeSlaapsBank();
+#endif
 }
 
 PWMSim::~PWMSim()

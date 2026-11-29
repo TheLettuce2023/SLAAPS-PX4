@@ -31,6 +31,7 @@ def main():
         ROOT / "msg/SlaapsManualPermission.msg",
         ROOT / "src/lib/mixer_module/output_functions.yaml",
         ROOT / "src/lib/mixer_module/generate_function_header.py",
+        ROOT / "src/modules/simulation/gz_bridge/SlaapsGzConversion.hpp",
         *sorted((ROOT / "src/lib/research_stabilized_manual").glob("*pp")),
         *sorted((ROOT / "src/lib/research_actuator_command").glob("*pp")),
         ROOT / "src/lib/rate_control/rate_control.cpp",

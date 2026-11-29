@@ -37,6 +37,7 @@ add_executable(slaaps_configuration_test
 	AccelerationControllerTest.cpp
 	EdfOwnerTransferTest.cpp
 	FlightTransferTest.cpp
+	GzOutputConversionTest.cpp
 	"${PX4_ROOT}/src/lib/slaaps/VehicleConfiguration.cpp"
 	"${PX4_ROOT}/src/lib/slaaps/WrenchAllocator.cpp"
 	"${PX4_ROOT}/src/lib/slaaps/VehicleWrenchAllocation.cpp"

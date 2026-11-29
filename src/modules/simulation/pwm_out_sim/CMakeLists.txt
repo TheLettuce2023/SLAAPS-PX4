@@ -31,9 +31,10 @@
 #
 ############################################################################
 
-if(CONFIG_SLAAPS_ROUTING_TEST)
-	# Native capture-only fixture exercises real MixingOutput calibration. Reuse
-	# physical driver metadata rather than inventing test parameter definitions.
+if(CONFIG_SLAAPS_ROUTING_TEST OR CONFIG_SLAAPS_GZ_OUTPUTS)
+	# The native capture-only fixture and the Gazebo SLAAPS banks (gz_bridge)
+	# exercise real MixingOutput calibration. Reuse physical driver metadata
+	# rather than inventing test parameter definitions.
 	set(native_pwm_config "${CMAKE_CURRENT_BINARY_DIR}/slaaps_native_pwm.yaml")
 	set(native_pwm_generator "${PX4_SOURCE_DIR}/Tools/slaaps/configuration/generate_native_pwm_metadata.py")
 	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS

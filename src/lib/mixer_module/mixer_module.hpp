@@ -205,9 +205,9 @@ public:
 		_research_transaction = &transaction;
 		return true;
 	}
-	uint16_t reversedOutputs() const { return _reverse_output_mask; }
 	unsigned maxNumOutputs() const { return _max_num_outputs; }
 #endif
+	uint16_t reversedOutputs() const { return _reverse_output_mask; }
 
 	void setAllFailsafeValues(uint16_t value);
 	void setAllDisarmedValues(uint16_t value);

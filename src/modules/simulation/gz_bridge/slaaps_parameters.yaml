@@ -1,0 +1,17 @@
+module_name: gz_bridge
+parameters:
+- group: Simulation
+  definitions:
+    SIM_GZ_SL_EDF_K:
+      description:
+        short: SLAAPS EDF motor constant of the Gazebo model
+        long: |
+          The motorConstant k of the EDF motor model in the Gazebo model's SDF, in N/(rad/s)^2: thrust = k * w^2.
+          The SLAAPS output bank turns the EDF pulse into the SLA_EDF_T thrust and commands the rotor velocity
+          w = sqrt(thrust / k), so this value must match the SDF. Zero is unconfigured: an EDF command above
+          the stop pulse is then not handled and the motor stays stopped.
+      type: float
+      default: 0.0
+      min: 0.0
+      max: 1.0
+      decimal: 8

@@ -4,3 +4,13 @@ menuconfig MODULES_SIMULATION_GZ_BRIDGE
 	depends on PLATFORM_POSIX && MODULES_SIMULATION_GZ_MSGS
 	---help---
 		Enable support for gz_bridge
+
+config SLAAPS_GZ_OUTPUTS
+	bool "SLAAPS PWM_MAIN and PWM_AUX output banks"
+	default n
+	depends on MODULES_SIMULATION_GZ_BRIDGE && MODULES_SLAAPS
+	---help---
+		On the dedicated SLAAPS airframe (SYS_AUTOSTART 22001), gz_bridge drives the
+		simulated canards and EDF through PWM_MAIN and PWM_AUX output banks that report
+		to SLAAPS like the board's PWM drivers, and starts none of its stock outputs.
+		Simulation only.

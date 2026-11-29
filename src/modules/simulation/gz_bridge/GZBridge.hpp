@@ -37,6 +37,9 @@
 #include "GZMixingInterfaceServo.hpp"
 #include "GZMixingInterfaceWheel.hpp"
 #include "GZGimbal.hpp"
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+#include "GZMixingInterfaceSlaaps.hpp"
+#endif
 
 #include <px4_platform_common/atomic.h>
 #include <px4_platform_common/defines.h>
@@ -171,6 +174,14 @@ private:
 	GZMixingInterfaceWheel _mixing_interface_wheel{_node};
 
 	GZGimbal _gimbal{_node};
+
+#if defined(CONFIG_SLAAPS_GZ_OUTPUTS)
+	// Created only on the dedicated SLAAPS airframe, which then starts none of the stock outputs above.
+	bool initSlaapsOutputs();
+	GZSlaapsActuators _slaaps_actuators{};
+	GZMixingInterfaceSlaaps *_slaaps_main{nullptr};
+	GZMixingInterfaceSlaaps *_slaaps_aux{nullptr};
+#endif
 
 	MapProjection _pos_ref{};
 	double _alt_ref{};

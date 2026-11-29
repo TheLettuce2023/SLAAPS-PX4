@@ -36,6 +36,7 @@ bool slaapsEdfOwnerRecoveryTests(unsigned &checks, const slaaps::VehicleConfigur
 slaaps::VehicleConfiguration slaapsFlightTransferConfiguration(const slaaps::VehicleConfiguration &base);
 bool slaapsFlightTransferTests(unsigned &checks, const slaaps::VehicleConfiguration &configuration,
 			       const slaaps::OutputInventory &inventory);
+bool slaapsGzOutputConversionTests(unsigned &checks);
 static_assert(static_cast<unsigned>(OutputFunction::SLAAPS_Canard1) == kCanardFunctionFirst,
 	      "QGC canard function identity");
 static_assert(static_cast<unsigned>(OutputFunction::SLAAPS_EDF) == kEdfFunction, "QGC EDF function identity");
@@ -4932,6 +4933,7 @@ static int runConfigurationTests()
 	check(slaapsEdfOwnerTransferTests(checks, fixture()), "same-owner EDF transfer preserves applied output and original authority");
 	check(slaapsEdfOwnerRecoveryTests(checks, fixture()), "EDF owner D3/D4 recovery ramps off and respects the 60 s ceiling");
 	check(slaapsFlightTransferTests(checks, fixture(), routingFixture()), "shared worker and physical-bank flight transfer boundaries");
+	check(slaapsGzOutputConversionTests(checks), "simulated SLAAPS servo and ESC invert the SLAAPS pulse mappings");
 	vehicleWrenchAllocationTests();
 	dataProvenanceTests();
 	activationReserveConfigurationTests();
