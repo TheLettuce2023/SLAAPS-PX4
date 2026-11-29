@@ -341,6 +341,30 @@ at 20 m/s):
   the record's gains, it does not. Whether the vehicle is this unstable depends on the tail and fuselage values,
   which are estimates.
 
+Aerodynamics brought in line with the data record (2026-11-29), and Phase 5 again:
+
+- Model: canard lift slope 1.742 /rad (the record's finite-wing value, aspect ratio 1.20; was 4.5) and tail fins
+  0.499 /rad by the same method at the measured planform (about 40 x 125 mm, aspect ratio 0.32; was 3.5). The body's
+  lift, 0.5 /rad at the CG with no moment, is replaced by slender-body lift at the nose and at the EDF-duct flare.
+  The steady EDF reaction torque is the measured 0.05 N m (stand 2026-11-23, constant across throttle; log 66),
+  matched at full thrust (`momentConstant` 0.00116); the earlier note that log 76 showed none was wrong, it only
+  bounds it below about 0.1 N m. All modeled, not measured, except the torque.
+- Estimate: neutral point about 0.35 m, about 84 mm ahead of the 0.268 m CG. Plant-only release, EDF off: pitches up
+  to about 88 deg by 1.0 s (about 1.5 s before the correction).
+- Candidate tail (not built, aerodynamics only; `aero_update.py ... bigtail` in the test kit): 110 mm exposed span x
+  125 mm chord per fin, lift slope 1.32 /rad, estimated neutral point about 26 mm behind the CG (5% margin).
+  Plant-only, EDF off: the nose follows the descending flight path (stable).
+- Test sender on its own system ID (245) with `SLA_IN_SYS` pinned to it: a QGroundControl instance on the same
+  simulation was also sending MANUAL_CONTROL as 255/190 (throttle low), which interleaved with the script's throttle
+  and made the EDF command jump between 0 and 0.28.
+- Phase 5, flight configuration, EDF at full before release:
+  - Candidate tail: SLAAPS held the vehicle for the whole powered flight. The EDF torque rolled it to -74 deg by
+    0.8 s; SLAAPS rolled it back through level by 2.2 s and held roll within about 20 deg, and held pitch at 10 to
+    17 deg nose-down without divergence (canards 0.2 to 0.5). Hands-off it accelerated to 78 m/s on that attitude
+    and reached the ground about 3 s after release, 50 m below.
+  - As-built tail: roll diverged first (-4.4 rad/s at 0.5 s, -16 rad/s by 1.3 s, canards saturated), as the data
+    record predicts: isolated-canard roll authority about 0.044 N m at 20 m/s against the 0.05 N m EDF torque.
+
 ### Phase 6: repeatable check
 
 - A headless smoke test using pymavlink: send `MANUAL_CONTROL`, enter Manual, and check that canard joint angles
