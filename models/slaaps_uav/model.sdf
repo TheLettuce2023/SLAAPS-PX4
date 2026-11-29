@@ -41,12 +41,12 @@
         <pose>0.252177 0 0 0 0 0</pose>
         <mass>1.803</mass>
         <inertia>
-          <ixx>0.002325568</ixx>
-          <iyy>0.034790907</iyy>
-          <izz>0.034876275</izz>
-          <ixy>-0.000083718</ixy>
-          <ixz>-0.000009702</ixz>
-          <iyz>-0.000032755</iyz>
+          <ixx>0.002160900</ixx>
+          <iyy>0.034707743</iyy>
+          <izz>0.034793443</izz>
+          <ixy>-0.000083700</ixy>
+          <ixz>-0.000009700</ixz>
+          <iyz>-0.000031800</iyz>
         </inertia>
       </inertial>
 
@@ -140,17 +140,18 @@
     <!-- ============================================================
          CONTROL AIRFOILS (4x NACA 0012, hinged, movable)
          All hinged at x≈0.399 m (rear wing station)
-         Mounted at positions from CAD: servo 1,2,3,4
+         X layout (project lead, 2026-11-29; docs/PROJECT_CONTEXT.md 2026-10-27): 40 mm from the centreline, 45 deg
+         apart from the axes. Seen from behind with the nose away: canard 1 top right, then clockwise (2 bottom right,
+         3 bottom left, 4 top left). Joint servo_N drives SLAAPS canard N+1. Each link is rolled so its Y axis (the
+         fin span) points radially outward. Until 2026-11-29 the CAD export had a + layout about 33 mm out.
          Deflection limits: ±15° = ±0.2618 rad
          Hinge axis: each fin's span (link Y, radially outward). Until 2026-11-29 all four turned about the
          fuselage X axis, which rolls a fin around the body instead of changing its angle of attack.
          ============================================================ -->
 
-    <!-- SERVO 0: Control airfoil (from user CAD coords servo 1)
-         Position: at servo rail (85mm diameter = 0.0425m radius), radially outward
-         Roll: 275.5° from Y axis in Y-Z plane (or -84.5°) to extend radially -->
-    <link name="airfoil_front">
-      <pose>0.398936 0.003119 -0.032750 -1.4759 0 0</pose>
+    <!-- SERVO 0: SLAAPS canard 1, top right seen from behind, 40 mm from the centreline. -->
+    <link name="canard_1">
+      <pose>0.398936 -0.028284 0.028284 2.3561945 0 0</pose>
       <inertial>
         <mass>0.080</mass>
         <inertia>
@@ -162,7 +163,7 @@
           <iyz>0</iyz>
         </inertia>
       </inertial>
-      <visual name="airfoil_front_visual">
+      <visual name="canard_1_visual">
         <geometry>
           <mesh>
             <uri>model://slaaps_uav/meshes/fin.stl</uri>
@@ -179,7 +180,7 @@
 
     <joint name="servo_0" type="revolute">
       <parent>base_link</parent>
-      <child>airfoil_front</child>
+      <child>canard_1</child>
       <axis>
         <xyz>0 1 0</xyz>  <!-- about the fin span (link Y, outward); positive = CCW seen from outboard -->
         <limit>
@@ -205,11 +206,9 @@
       <d_gain>0.5</d_gain>
     </plugin>
 
-    <!-- SERVO 1: Control airfoil (from user CAD coords servo 2)
-         Position: at servo rail (85mm diameter = 0.0425m radius), radially outward
-         Roll: 5.5° from Y axis in Y-Z plane to extend radially -->
-    <link name="airfoil_rear">
-      <pose>0.398929 0.032750 0.003118 0.0966 0 0</pose>
+    <!-- SERVO 1: SLAAPS canard 2, bottom right seen from behind, 40 mm from the centreline. -->
+    <link name="canard_2">
+      <pose>0.398936 -0.028284 -0.028284 -2.3561945 0 0</pose>
       <inertial>
         <mass>0.080</mass>
         <inertia>
@@ -221,7 +220,7 @@
           <iyz>0</iyz>
         </inertia>
       </inertial>
-      <visual name="airfoil_rear_visual">
+      <visual name="canard_2_visual">
         <geometry>
           <mesh>
             <uri>model://slaaps_uav/meshes/fin.stl</uri>
@@ -238,7 +237,7 @@
 
     <joint name="servo_1" type="revolute">
       <parent>base_link</parent>
-      <child>airfoil_rear</child>
+      <child>canard_2</child>
       <axis>
         <xyz>0 1 0</xyz>
         <limit>
@@ -264,11 +263,9 @@
       <d_gain>0.5</d_gain>
     </plugin>
 
-    <!-- SERVO 2: Control airfoil (from user CAD coords servo 3)
-         Position: at servo rail (85mm diameter = 0.0425m radius), radially outward
-         Roll: 95.5° from Y axis in Y-Z plane to extend radially -->
-    <link name="airfoil_right">
-      <pose>0.398936 -0.003119 0.032750 1.6450 0 0</pose>
+    <!-- SERVO 2: SLAAPS canard 3, bottom left seen from behind, 40 mm from the centreline. -->
+    <link name="canard_3">
+      <pose>0.398936 0.028284 -0.028284 -0.7853982 0 0</pose>
       <inertial>
         <mass>0.080</mass>
         <inertia>
@@ -280,7 +277,7 @@
           <iyz>0</iyz>
         </inertia>
       </inertial>
-      <visual name="airfoil_right_visual">
+      <visual name="canard_3_visual">
         <geometry>
           <mesh>
             <uri>model://slaaps_uav/meshes/fin.stl</uri>
@@ -297,7 +294,7 @@
 
     <joint name="servo_2" type="revolute">
       <parent>base_link</parent>
-      <child>airfoil_right</child>
+      <child>canard_3</child>
       <axis>
         <xyz>0 1 0</xyz>
         <limit>
@@ -323,11 +320,9 @@
       <d_gain>0.5</d_gain>
     </plugin>
 
-    <!-- SERVO 3: Control airfoil (from user CAD coords servo 4)
-         Position: at servo rail (85mm diameter = 0.0425m radius), radially outward
-         Roll: 185.5° from Y axis in Y-Z plane (or -174.5°) to extend radially -->
-    <link name="airfoil_left">
-      <pose>0.398936 -0.032750 -0.003118 -3.0450 0 0</pose>
+    <!-- SERVO 3: SLAAPS canard 4, top left seen from behind, 40 mm from the centreline. -->
+    <link name="canard_4">
+      <pose>0.398936 0.028284 0.028284 0.7853982 0 0</pose>
       <inertial>
         <mass>0.080</mass>
         <inertia>
@@ -339,7 +334,7 @@
           <iyz>0</iyz>
         </inertia>
       </inertial>
-      <visual name="airfoil_left_visual">
+      <visual name="canard_4_visual">
         <geometry>
           <mesh>
             <uri>model://slaaps_uav/meshes/fin.stl</uri>
@@ -356,7 +351,7 @@
 
     <joint name="servo_3" type="revolute">
       <parent>base_link</parent>
-      <child>airfoil_left</child>
+      <child>canard_4</child>
       <axis>
         <xyz>0 1 0</xyz>
         <limit>
@@ -395,12 +390,18 @@
         <inertia>
           <ixx>0.00008</ixx>
           <iyy>0.00008</iyy>
-          <izz>0.00012</izz>
+          <izz>0.000119</izz>
           <ixy>0</ixy>
           <ixz>0</ixz>
           <iyz>0</iyz>
         </inertia>
       </inertial>
+      <!-- Spin inertia (izz) calibrated to the roll kick in flight log 76 (2026-11-25): when the EDF stopped from full
+           throttle, the airframe's roll rate rose 23.6 rad/s in about 80 ms (0.0737 N m s with SLA_I_XX 0.0031219).
+           Gazebo returns the rotor's angular momentum to the airframe as the motor model spins it down, so the kick
+           comes from this inertia at the model's full-thrust speed (744 rad/s). Measured in the plant the same way as
+           in the log (peak minus the rate before the cut): 9.9e-5 gave 19.6 rad/s, so 1.19e-4 gives 23.6 rad/s. The
+           real fan is faster and lighter; only the kick is matched. -->
 
       <!-- EDF rotor geometry from "EDF Impeller 90mm - Part 1.stl" -->
       <visual name="rotor_visual">
@@ -452,7 +453,7 @@
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
       <upward>0 0 1</upward>
-      <link_name>airfoil_front</link_name>
+      <link_name>canard_1</link_name>
       <cm_delta>0.4</cm_delta>
     </plugin>
 
@@ -468,7 +469,7 @@
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
       <upward>0 0 1</upward>
-      <link_name>airfoil_rear</link_name>
+      <link_name>canard_2</link_name>
       <cm_delta>0.4</cm_delta>
     </plugin>
 
@@ -484,7 +485,7 @@
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
       <upward>0 0 1</upward>
-      <link_name>airfoil_right</link_name>
+      <link_name>canard_3</link_name>
       <cm_delta>0.4</cm_delta>
     </plugin>
 
@@ -500,7 +501,7 @@
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
       <upward>0 0 1</upward>
-      <link_name>airfoil_left</link_name>
+      <link_name>canard_4</link_name>
       <cm_delta>0.4</cm_delta>
     </plugin>
 
@@ -518,7 +519,11 @@
       <timeConstantDown>0.025</timeConstantDown>
       <maxRotVelocity>5000</maxRotVelocity>
       <motorConstant>0.000078</motorConstant>
-      <momentConstant>0.01</momentConstant>
+      <!-- 0: log 76 shows no sustained roll torque while the EDF ran at full throttle (at most about 0.1 N m,
+           against 0.43 N m for the earlier 0.01), so the stators cancel the reaction torque. The stop kick comes from
+           the rotor's spin inertia instead (rotor izz). ccw spins the rotor positive about the nose, the sign of that
+           kick. -->
+      <momentConstant>0</momentConstant>
       <commandSubTopic>command/motor_speed</commandSubTopic>
       <motorNumber>0</motorNumber>
       <rotorDragCoefficient>0.0001</rotorDragCoefficient>
@@ -526,6 +531,7 @@
       <motorSpeedPubTopic>motor_speed</motorSpeedPubTopic>
       <rotorVelocitySlowdownSim>1</rotorVelocitySlowdownSim>
     </plugin>
+
 
     <!-- ============================================================
          FUSELAGE AERODYNAMICS (body drag + baseline lift)
