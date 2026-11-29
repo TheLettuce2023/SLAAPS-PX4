@@ -1,0 +1,28 @@
+#!/bin/sh
+#
+# @name SLAAPS X-canard EDF (Gazebo)
+#
+# @type SLAAPS
+# @class Plane
+#
+# The SLAAPS airframe in Gazebo. scripts/sitl/run_slaaps_gz.sh starts the world (worlds/slaaps_launch.sdf) with
+# the model from models/slaaps_uav, and PX4 attaches to that model by name. The world holds the vehicle at altitude
+# until it is released at about 20 m/s. Vehicle configuration comes from the parameter files the launcher loads,
+# never from this file.
+#
+
+set VEHICLE_TYPE slaaps
+param set-default MAV_TYPE 1
+
+# No fixed-wing coordinated-turn/airspeed assumptions for this wingless vehicle (as on the board).
+param set-default SYS_HAS_NUM_ASPD 0
+
+PX4_SIMULATOR=${PX4_SIMULATOR:=gz}
+PX4_GZ_WORLD=${PX4_GZ_WORLD:=slaaps_launch}
+PX4_GZ_MODEL_NAME=${PX4_GZ_MODEL_NAME:=slaaps_uav_0}
+
+param set-default SIM_GZ_EN 1
+
+# motorConstant of the EDF motor model in models/slaaps_uav/model.sdf. The SLAAPS output bank commands the rotor
+# velocity sqrt(thrust / k) so that the model makes the SLA_EDF_T thrust. Change both together.
+param set-default SIM_GZ_SL_EDF_K 0.000078

@@ -98,6 +98,11 @@ def main():
             "src/lib/mixer_module", "src/modules/commander/HealthAndArmingChecks",
             "msg", "boards/px4/sitl", "boards/px4/fmu-v6x",
             "ROMFS/px4fmu_common/init.d",
+            # The Gazebo SLAAPS output banks and the simulated PWM driver that must stay out of them.
+            "src/modules/simulation/gz_bridge", "src/modules/simulation/pwm_out_sim",
+            # The SITL airframe 22001_gz_slaaps and the air-start Gazebo plugin. Only the plugin's own folder: the
+            # gz_plugins folder holds a submodule, whose .git file cannot be copied over the staged one.
+            "ROMFS/px4fmu_common/init.d-posix", "src/modules/simulation/gz_plugins/air_start",
         )
         for directory in overlays:
             for path in sorted((ROOT / directory).rglob("*")):

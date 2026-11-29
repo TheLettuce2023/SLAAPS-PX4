@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SLAAPS air-start world (docs/SLAAPS_GZ_SITL_PLAN.md, decision 2).
+
+  The SLAAPS model starts 50 m above the ground, held by a fixed joint to the launch post, so PX4 sees it at rest
+  while the estimator aligns and the pilot enters SLAAPS Manual and arms (captive stage). Release it with
+
+    scripts/sitl/run_slaaps_gz.sh release
+
+  The joint detaches and the vehicle leaves level at 20 m/s along its nose, above the 18 m/s launch gate.
+  Start height and speed are simulation scenario settings, not vehicle data. Ground, sun, physics step and
+  location are those of the PX4 default world; the world systems come from gz_bridge/server.config.
+-->
+<sdf version="1.9">
+  <world name="slaaps_launch">
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type="adiabatic"/>
+    <scene>
+      <grid>false</grid>
+      <ambient>0.4 0.4 0.4 1</ambient>
+      <background>0.7 0.7 0.7 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>1 1</size>
+            </plane>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>2000 2000</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.8 1</ambient>
+            <diffuse>0.8 0.8 0.8 1</diffuse>
+            <specular>0.8 0.8 0.8 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <light name="sunUTC" type="directional">
+      <pose>0 0 500 0 -0 0</pose>
+      <cast_shadows>true</cast_shadows>
+      <intensity>1</intensity>
+      <direction>0.001 0.625 -0.78</direction>
+      <diffuse>0.904 0.904 0.904 1</diffuse>
+      <specular>0.271 0.271 0.271 1</specular>
+      <attenuation>
+        <range>2000</range>
+        <linear>0</linear>
+        <constant>1</constant>
+        <quadratic>0</quadratic>
+      </attenuation>
+    </light>
+
+    <!-- The vehicle. PX4 attaches to it by this name (PX4_GZ_MODEL_NAME), and the model's canard controllers listen
+         on /model/slaaps_uav_0/servo_N, so keep the name. -->
+    <include>
+      <uri>model://slaaps_uav</uri>
+      <name>slaaps_uav_0</name>
+      <pose>0 0 50 0 0 0</pose>
+    </include>
+
+    <!-- Holds the vehicle until release, then gives it its starting speed. Both plugins listen on the same topic. -->
+    <model name="launch_post">
+      <link name="post">
+        <inertial>
+          <mass>1</mass>
+          <inertia>
+            <ixx>0.01</ixx>
+            <iyy>0.01</iyy>
+            <izz>0.01</izz>
+          </inertia>
+        </inertial>
+      </link>
+      <joint name="post_to_world" type="fixed">
+        <parent>world</parent>
+        <child>post</child>
+      </joint>
+      <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint">
+        <parent_link>post</parent_link>
+        <child_model>slaaps_uav_0</child_model>
+        <child_link>base_link</child_link>
+        <detach_topic>/slaaps/air_start/release</detach_topic>
+      </plugin>
+      <plugin filename="libAirStartPlugin.so" name="custom::AirStartSystem">
+        <model_name>slaaps_uav_0</model_name>
+        <link_name>base_link</link_name>
+        <release_topic>/slaaps/air_start/release</release_topic>
+        <linear_velocity>20 0 0</linear_velocity>
+      </plugin>
+    </model>
+
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>47.397971057728974</latitude_deg>
+      <longitude_deg>8.546163739800146</longitude_deg>
+      <elevation>0</elevation>
+    </spherical_coordinates>
+  </world>
+</sdf>
