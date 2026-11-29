@@ -49,3 +49,5 @@ canard aerodynamics and allocation, guidance integration
 ```
 
 `gz_advanced_plane` is a better coefficient scaffold than the simple Cessna model because it exposes longitudinal/lateral stability derivatives, rate derivatives, stall terms, wing geometry, and explicit surface coefficients. It is still a demonstration model with placeholder mass properties and a Cessna mesh, so it is a reference—not the final interceptor. The Cessna must remain unchanged and runnable throughout future development.
+
+The plan for the SLAAPS model, its Gazebo output banks and stabilized Manual flight from QGC and a gamepad is in [SLAAPS_GZ_SITL_PLAN.md](SLAAPS_GZ_SITL_PLAN.md).
