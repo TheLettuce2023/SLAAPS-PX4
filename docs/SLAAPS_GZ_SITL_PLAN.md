@@ -12,7 +12,7 @@ gains or replace the flight-test plan ([SLAAPS_FLIGHT_TEST_PLAN.md](SLAAPS_FLIGH
 
 | Piece | State |
 | --- | --- |
-| WSL2 and display | Ubuntu 24.04.5, WSL 2.7.3, WSLg 1.0.73. 24 cores, 15 GB RAM. |
+| WSL2 and display | Ubuntu 24.04.5, WSL 3.0.5, WSLg 1.0.79. 24 cores, 15 GB RAM. The Gazebo window opens. |
 | Gazebo | Harmonic, `gz sim` 8.15.0 installed. |
 | Stock baseline | `make px4_sitl gz_rc_cessna` with the Gazebo window ([SITL_WSL_SETUP.md](SITL_WSL_SETUP.md)). A `px4_sitl_default` build is in `~/.cache/slaaps-px4/build`. |
 | Build on `/mnt/c` | `scripts/sitl/run_fixed_wing_sitl.sh` bind-mounts `build/` onto ext4. Reusable. |
@@ -57,14 +57,16 @@ gains or replace the flight-test plan ([SLAAPS_FLIGHT_TEST_PLAN.md](SLAAPS_FLIGH
 - Check `listener manual_control_setpoint` and `mavlink status` (RX from 255/190).
 - Optional: switch WSL to mirrored networking so QGC connects on localhost and the address never changes.
 
-**Result 2026-11-28.** Stock Cessna (autostart 4003, `rc_cessna_0`) ran headed under WSLg from the cached
-`px4_sitl_default` build of 2026-09-15. No sudo was needed:
+**Result 2026-11-28.** Stock Cessna (autostart 4003, `rc_cessna_0`) ran from the cached `px4_sitl_default` build
+of 2026-09-15. No sudo was needed:
 - PX4 ran from its own working directory (`-w ~/.cache/slaaps-px4/phase0`).
 - That directory held a `gz_env.sh` pointing at the repo through the space-free symlink `~/slaaps-src`.
 - The repo and the cached build were not modified.
 - `px4-rc.gzsim` expands model and world paths unquoted, so a path with spaces breaks it.
 
 Observed:
+- The Gazebo window stayed invisible on this run (a taskbar entry only): WSL 2.7.3 fell back to copy mode
+  (microsoft/WSL#40618). After WSL was updated to 3.0.5 the same day, the window opens.
 - QGC Daily auto-connected through its saved link "PX4 WSL SITL" (172.22.46.83:18570). Windows firewall rules
   already allowed QGC.
 - MAVLink instance 0 saw a GCS heartbeat; `commander check` reported OK.
@@ -163,8 +165,9 @@ Loaded on top of `slaaps_vehicle.params` and `slaaps_outputs.params`. Every over
 - **Modeled plant.** Aerodynamics and the EDF model are modeled, not measured.
 - **Timing.** Lockstep should make the activation budgets (6500/5000 us) more repeatable than the wall-clock native
   verifiers, which fail intermittently on WSL. Re-check this.
-- **Rendering.** WSLg rendering already worked for the Cessna. The software-rendering fallback
-  (`LIBGL_ALWAYS_SOFTWARE=1`) is slower.
+- **Rendering.** The window opens since the WSL 3.0.5 update, but on 2026-11-28 the Gazebo GUI still rendered on
+  the CPU: it loaded Mesa's software renderer and none of WSL's D3D12 GPU libraries. That is slower, and moving it
+  to the GPU is still open.
 
 ## Decisions (project lead, 2026-11-28)
 
