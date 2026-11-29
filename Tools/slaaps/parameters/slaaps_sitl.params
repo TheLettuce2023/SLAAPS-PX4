@@ -1,5 +1,6 @@
 # SLAAPS SITL overlay (Gazebo, airframe 22001_gz_slaaps). SITL ONLY: never load this file on the board.
-# Load AFTER slaaps_vehicle.params, slaaps_canard_trims.params and slaaps_outputs.params, for example:
+# Load AFTER slaaps_vehicle.params, slaaps_canard_trims.params and slaaps_outputs.params (and a profile such as
+# slaaps_launch.params, if used), for example:
 #   scripts/sitl/run_slaaps_gz.sh --params Tools/slaaps/parameters/slaaps_vehicle.params \
 #     --params Tools/slaaps/parameters/slaaps_canard_trims.params --params Tools/slaaps/parameters/slaaps_outputs.params \
 #     --params Tools/slaaps/parameters/slaaps_sitl.params
@@ -24,9 +25,9 @@
 1	1	SLA_PWR_ID	1	6
 #
 # Unchanged from the board, restated so the SITL set is complete in one place: pinned MAVLink input from QGC
-# (system 255, component 190) on MAVLink instance 0, which in SITL is the UDP ground-station link, and the captive stage.
+# (system 255, component 190) on MAVLink instance 0, which in SITL is the UDP ground-station link. The flight stage is
+# left to the profile: captive in slaaps_vehicle.params, launcher in slaaps_launch.params (load it before this file).
 1	1	SLA_IN_SOURCE	2	6
 1	1	SLA_IN_INST	0	6
 1	1	SLA_IN_SYS	255	6
 1	1	SLA_IN_COMP	190	6
-1	1	SLA_FLT_STAGE	1	6
