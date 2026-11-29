@@ -80,6 +80,30 @@
         </geometry>
       </collision>
 
+      <!-- Enlarged tail fins (project lead, 2026-11-29), 110 mm span x 125 mm chord, as flat plates. The mesh
+           fixed_structure.stl still shows the original fins inside them. Their added mass is not yet known and is not
+           modeled: the mass properties are the measured 2.238 kg vehicle. -->
+      <visual name="tail_fin_45">
+        <pose>0.0625 0.0806 0.0806 -0.785398 0 0</pose>
+        <geometry><box><size>0.125 0.004 0.11</size></box></geometry>
+        <material><ambient>0.4 0.4 0.42 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material>
+      </visual>
+      <visual name="tail_fin_135">
+        <pose>0.0625 -0.0806 0.0806 0.785398 0 0</pose>
+        <geometry><box><size>0.125 0.004 0.11</size></box></geometry>
+        <material><ambient>0.4 0.4 0.42 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material>
+      </visual>
+      <visual name="tail_fin_225">
+        <pose>0.0625 -0.0806 -0.0806 2.356194 0 0</pose>
+        <geometry><box><size>0.125 0.004 0.11</size></box></geometry>
+        <material><ambient>0.4 0.4 0.42 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material>
+      </visual>
+      <visual name="tail_fin_315">
+        <pose>0.0625 0.0806 -0.0806 3.926991 0 0</pose>
+        <geometry><box><size>0.125 0.004 0.11</size></box></geometry>
+        <material><ambient>0.4 0.4 0.42 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material>
+      </visual>
+
       <!-- SENSORS, on base_link with the names and default topics PX4's gz_bridge reads
            (/world/<world>/model/<model>/link/base_link/sensor/<name>/...). A sensor outside a link, or one with its
            own <topic>, never reaches PX4. The IMU sits at the CoM plus EKF2_IMU_POS (8 mm aft, 10 mm up), so the
@@ -536,6 +560,57 @@
     </plugin>
 
 
+    <!-- Zero-lift drag (2026-11-29). The LiftDrag elements make drag proportional to angle of attack, so on its own the
+         model had almost none in nose-first flight and reached about 100 m/s within 6 s. AdvancedLiftDrag adds CD0 with
+         every other coefficient zero, so it adds drag only. CD0 0.362 on the 85 mm body section (CD*S 0.00206 m^2) is a
+         component build-up at 25 m/s (turbulent flat-plate skin friction x form factor x interference x wetted area):
+         fuselage 0.000647, canards 0.000444, enlarged tail fins 0.000778, plus 10% for the pitot boom, fairings and
+         gaps (C:/Users/diggy/slaaps-sitl-tools/drag_estimate.py). It acts at the drag-weighted centroid, x 0.21 m.
+         Estimated, not measured: about 0.8 N at 25 m/s, 2.0 N at 40 m/s. -->
+    <plugin filename="gz-sim-advanced-lift-drag-system" name="gz::sim::systems::AdvancedLiftDrag">
+      <a0>0.0</a0>
+      <CL0>0.0</CL0>
+      <AR>1.0</AR>
+      <eff>1.0</eff>
+      <CLa>0.0</CLa>
+      <CD0>0.362</CD0>
+      <Cem0>0.0</Cem0>
+      <Cema>0.0</Cema>
+      <CYb>0.0</CYb>
+      <Cellb>0.0</Cellb>
+      <Cenb>0.0</Cenb>
+      <CDp>0.0</CDp>
+      <CYp>0.0</CYp>
+      <CLp>0.0</CLp>
+      <Cellp>0.0</Cellp>
+      <Cemp>0.0</Cemp>
+      <Cenp>0.0</Cenp>
+      <CDq>0.0</CDq>
+      <CYq>0.0</CYq>
+      <CLq>0.0</CLq>
+      <Cellq>0.0</Cellq>
+      <Cemq>0.0</Cemq>
+      <Cenq>0.0</Cenq>
+      <CDr>0.0</CDr>
+      <CYr>0.0</CYr>
+      <CLr>0.0</CLr>
+      <Cellr>0.0</Cellr>
+      <Cemr>0.0</Cemr>
+      <Cenr>0.0</Cenr>
+      <alpha_stall>1.5</alpha_stall>
+      <CLa_stall>0.0</CLa_stall>
+      <CDa_stall>0.0</CDa_stall>
+      <Cema_stall>0.0</Cema_stall>
+      <cp>0.21 0 0</cp>
+      <area>0.005675</area>
+      <mac>0.085</mac>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 0 1</upward>
+      <link_name>base_link</link_name>
+      <num_ctrl_surfaces>0</num_ctrl_surfaces>
+    </plugin>
+
     <!-- ============================================================
          FUSELAGE AERODYNAMICS: drag here; body lift in the elements below (2026-11-29). The earlier 0.5 /rad
          acted at the CG and so gave no moment. Slender-body theory instead gives a normal force of 2 /rad on the
@@ -623,9 +698,11 @@
 
     <!-- ============================================================
          REAR STABILIZER FIN AERODYNAMICS (4 fixed fins in + pattern)
-         Each fin generates lift/drag based on angle of attack. Lift slope 0.499 /rad by the data record's
-         finite-wing method at the planform measured from the mesh (about 40 mm exposed span x 125 mm chord, A 0.32);
-         it was 3.5. Modeled, not measured.
+         Each fin generates lift/drag based on angle of attack. Enlarged fins (project lead, 2026-11-29): 110 mm exposed
+         span x 125 mm chord per fin from the root at 59 mm radius, lift slope 1.321 /rad by the data record's
+         finite-wing method (aspect ratio 0.88), centre of pressure at mid-span. The as-built fins (about 40 mm x 125 mm,
+         0.499 /rad) left the estimated neutral point about 84 mm ahead of the CG; these put it about 26 mm behind.
+         Modeled, not measured.
          The fins stand at 45, 135, 225 and 315 deg around the fuselage (X pattern, from the fuselage mesh), so
          each fin's normal (upward) is tangential at its station. Until 2026-11-29 all four normals pointed along
          +-Y, so the tail gave side force only and no pitch stiffness.
@@ -634,13 +711,13 @@
     <!-- Rear fin at ~northeast (servo station angle ~95°) -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>0.499</cla>
+      <cla>1.321</cla>
       <cda>0.12</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-1.5</cla_stall>
       <cda_stall>-0.3</cda_stall>
-      <cp>0.11 -0.0466 -0.0467</cp>
-      <area>0.00450</area>
+      <cp>0.11 -0.0806 -0.0806</cp>
+      <area>0.01375</area>
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
       <upward>0 0.7071068 -0.7071068</upward>
@@ -650,13 +727,13 @@
     <!-- Rear fin at ~northwest (servo station angle ~185°) -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>0.499</cla>
+      <cla>1.321</cla>
       <cda>0.12</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-1.5</cla_stall>
       <cda_stall>-0.3</cda_stall>
-      <cp>0.11 0.0466 0.0467</cp>
-      <area>0.00450</area>
+      <cp>0.11 0.0806 0.0806</cp>
+      <area>0.01375</area>
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
       <upward>0 -0.7071068 0.7071068</upward>
@@ -666,13 +743,13 @@
     <!-- Rear fin at ~southwest (servo station angle ~275°) -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>0.499</cla>
+      <cla>1.321</cla>
       <cda>0.12</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-1.5</cla_stall>
       <cda_stall>-0.3</cda_stall>
-      <cp>0.11 0.0466 -0.0467</cp>
-      <area>0.00450</area>
+      <cp>0.11 0.0806 -0.0806</cp>
+      <area>0.01375</area>
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
       <upward>0 0.7071068 0.7071068</upward>
@@ -682,13 +759,13 @@
     <!-- Rear fin at ~southeast (servo station angle ~5°) -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>0.499</cla>
+      <cla>1.321</cla>
       <cda>0.12</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-1.5</cla_stall>
       <cda_stall>-0.3</cda_stall>
-      <cp>0.11 -0.0466 0.0467</cp>
-      <area>0.00450</area>
+      <cp>0.11 -0.0806 0.0806</cp>
+      <area>0.01375</area>
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
       <upward>0 -0.7071068 -0.7071068</upward>
