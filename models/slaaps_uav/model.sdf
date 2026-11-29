@@ -23,22 +23,30 @@
         CoM: (0.268, 0, 0) m (0.268 m from nose, on centerline)
         I_xx=0.043182291, I_yy=0.043167841, I_zz=0.003041923 kg·m²
         I_xy=0.000027877, I_xz=0.000031933, I_yz=0.000069818 kg·m²
+      These Onshape values are in the CAD frame (fuselage along Z). The model now uses the data sheet's SLA_I_* tensor
+      in the body frame instead; see base_link.
     -->
 
     <!-- ============================================================
          RIGID BASE STRUCTURE (fuselage + 4 fixed rear stabilizers)
          ============================================================ -->
     <link name="base_link">
+      <!-- Derived 2026-11-29 so the whole model matches the data sheet (Tools/slaaps/parameters/slaaps_vehicle.params):
+           SLA_MASS 2.238 kg, CG (0.268, 0, 0), SLA_I_* about the CG in body FRD (I_xy and I_xz negate in this FLU frame).
+           The four fins (0.080 kg each) and the rotor (0.100 kg) are measured and keep their own links; the pitot link
+           (0.015 kg) is PX4's stock placeholder. base_link carries the remainder, with the CoM and inertia that make the
+           assembly sum to the measured values. Before this the base carried all 2.238 kg as well, with the inertia in the
+           CAD frame (roll inertia on Z). -->
       <inertial>
-        <pose>0.268 0 0 0 0 0</pose>
-        <mass>2.238</mass>
+        <pose>0.252177 0 0 0 0 0</pose>
+        <mass>1.803</mass>
         <inertia>
-          <ixx>0.043182291</ixx>
-          <iyy>0.043167841</iyy>
-          <izz>0.003041923</izz>
-          <ixy>0.000027877</ixy>
-          <ixz>0.000031933</ixz>
-          <iyz>0.000069818</iyz>
+          <ixx>0.002325568</ixx>
+          <iyy>0.034790907</iyy>
+          <izz>0.034876275</izz>
+          <ixy>-0.000083718</ixy>
+          <ixz>-0.000009702</ixz>
+          <iyz>-0.000032755</iyz>
         </inertia>
       </inertial>
 
@@ -134,7 +142,8 @@
          All hinged at x≈0.399 m (rear wing station)
          Mounted at positions from CAD: servo 1,2,3,4
          Deflection limits: ±15° = ±0.2618 rad
-         Hinge axis: along X (fuselage long axis)
+         Hinge axis: each fin's span (link Y, radially outward). Until 2026-11-29 all four turned about the
+         fuselage X axis, which rolls a fin around the body instead of changing its angle of attack.
          ============================================================ -->
 
     <!-- SERVO 0: Control airfoil (from user CAD coords servo 1)
@@ -172,7 +181,7 @@
       <parent>base_link</parent>
       <child>airfoil_front</child>
       <axis>
-        <xyz>1 0 0</xyz>  <!-- rotate about fuselage X axis (pitch) -->
+        <xyz>0 1 0</xyz>  <!-- about the fin span (link Y, outward); positive = CCW seen from outboard -->
         <limit>
           <lower>-0.2618</lower>  <!-- -15 deg -->
           <upper>0.2618</upper>   <!-- +15 deg -->
@@ -231,7 +240,7 @@
       <parent>base_link</parent>
       <child>airfoil_rear</child>
       <axis>
-        <xyz>1 0 0</xyz>
+        <xyz>0 1 0</xyz>
         <limit>
           <lower>-0.2618</lower>
           <upper>0.2618</upper>
@@ -290,7 +299,7 @@
       <parent>base_link</parent>
       <child>airfoil_right</child>
       <axis>
-        <xyz>1 0 0</xyz>
+        <xyz>0 1 0</xyz>
         <limit>
           <lower>-0.2618</lower>
           <upper>0.2618</upper>
@@ -349,7 +358,7 @@
       <parent>base_link</parent>
       <child>airfoil_left</child>
       <axis>
-        <xyz>1 0 0</xyz>
+        <xyz>0 1 0</xyz>
         <limit>
           <lower>-0.2618</lower>
           <upper>0.2618</upper>
@@ -378,7 +387,9 @@
          90mm diameter, CCW (looking from behind), on X axis
          ============================================================ -->
     <link name="rotor">
-      <pose>0.1343 0 0 0 0 0</pose>
+      <!-- Turned +90 deg about Y so the link's Z axis, along which the motor model pushes, points at the nose.
+           Until 2026-11-29 it was unturned and the thrust went along body Z. -->
+      <pose>0.1343 0 0 0 1.5707963 0</pose>
       <inertial>
         <mass>0.100</mass>
         <inertia>
@@ -393,6 +404,7 @@
 
       <!-- EDF rotor geometry from "EDF Impeller 90mm - Part 1.stl" -->
       <visual name="rotor_visual">
+        <pose>0 0 0 0 -1.5707963 0</pose>
         <geometry>
           <mesh>
             <uri>model://slaaps_uav/meshes/impeller.stl</uri>
@@ -411,7 +423,7 @@
       <parent>base_link</parent>
       <child>rotor</child>
       <axis>
-        <xyz>1 0 0</xyz>  <!-- spin about X (thrust forward) -->
+        <xyz>0 0 1</xyz>  <!-- spin about the link Z axis, which points at the nose -->
         <limit>
           <lower>-1e16</lower>
           <upper>1e16</upper>
@@ -425,7 +437,9 @@
 
     <!-- Aerodynamic lift/drag on control surfaces (servo_0, servo_1, servo_2, servo_3).
          Airfoil: NACA 0012, chord=68.8mm, span=82.6mm, planform area=0.00568 m^2
-         Hinge at 25% chord. Standard lift/drag coefficients. -->
+         Hinge at 25% chord. Standard lift/drag coefficients.
+         No control_joint_name: the fin link turns with its hinge, so the deflection is already in the angle of
+         attack, and the control-joint term would count it twice. -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
       <cla>4.5</cla>
@@ -439,7 +453,6 @@
       <forward>1 0 0</forward>
       <upward>0 0 1</upward>
       <link_name>airfoil_front</link_name>
-      <control_joint_name>servo_0</control_joint_name>
       <cm_delta>0.4</cm_delta>
     </plugin>
 
@@ -456,7 +469,6 @@
       <forward>1 0 0</forward>
       <upward>0 0 1</upward>
       <link_name>airfoil_rear</link_name>
-      <control_joint_name>servo_1</control_joint_name>
       <cm_delta>0.4</cm_delta>
     </plugin>
 
@@ -473,7 +485,6 @@
       <forward>1 0 0</forward>
       <upward>0 0 1</upward>
       <link_name>airfoil_right</link_name>
-      <control_joint_name>servo_2</control_joint_name>
       <cm_delta>0.4</cm_delta>
     </plugin>
 
@@ -490,7 +501,6 @@
       <forward>1 0 0</forward>
       <upward>0 0 1</upward>
       <link_name>airfoil_left</link_name>
-      <control_joint_name>servo_3</control_joint_name>
       <cm_delta>0.4</cm_delta>
     </plugin>
 
@@ -540,7 +550,9 @@
     <!-- ============================================================
          REAR STABILIZER FIN AERODYNAMICS (4 fixed fins in + pattern)
          Each fin generates lift/drag based on angle of attack.
-         Mounted at different positions around fuselage circumference.
+         The fins stand at 45, 135, 225 and 315 deg around the fuselage (X pattern, from the fuselage mesh), so
+         each fin's normal (upward) is tangential at its station. Until 2026-11-29 all four normals pointed along
+         +-Y, so the tail gave side force only and no pitch stiffness.
          ============================================================ -->
 
     <!-- Rear fin at ~northeast (servo station angle ~95°) -->
@@ -555,7 +567,7 @@
       <area>0.00450</area>
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
-      <upward>0 1 0</upward>
+      <upward>0 0.7071068 -0.7071068</upward>
       <link_name>base_link</link_name>
     </plugin>
 
@@ -571,7 +583,7 @@
       <area>0.00450</area>
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
-      <upward>0 -1 0</upward>
+      <upward>0 -0.7071068 0.7071068</upward>
       <link_name>base_link</link_name>
     </plugin>
 
@@ -587,7 +599,7 @@
       <area>0.00450</area>
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
-      <upward>0 1 0</upward>
+      <upward>0 0.7071068 0.7071068</upward>
       <link_name>base_link</link_name>
     </plugin>
 
@@ -603,7 +615,7 @@
       <area>0.00450</area>
       <air_density>1.225</air_density>
       <forward>1 0 0</forward>
-      <upward>0 -1 0</upward>
+      <upward>0 -0.7071068 -0.7071068</upward>
       <link_name>base_link</link_name>
     </plugin>
 
