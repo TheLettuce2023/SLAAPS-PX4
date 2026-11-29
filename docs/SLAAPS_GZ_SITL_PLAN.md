@@ -22,31 +22,54 @@ gains or replace the flight-test plan ([SLAAPS_FLIGHT_TEST_PLAN.md](SLAAPS_FLIGH
 
 ## What is missing
 
-1. **Simulated outputs (the main gap).** SLAAPS only drives drivers whose outputs are named `PWM_MAIN` (bank 0) or
+1. **Simulated outputs (the main gap; done in Phase 2).** SLAAPS only drives drivers whose outputs are named `PWM_MAIN` (bank 0) or
    `PWM_AUX` (bank 1), and only when `SYS_AUTOSTART` is 22001 (`src/lib/mixer_module/SlaapsOutputPreparation.cpp:595`).
    Only `pwm_out`, `dshot` and `px4io` report their outputs to SLAAPS (`reportSlaapsInventory`). `gz_bridge` uses the
    names `SIM_GZ_SV` and `SIM_GZ_EC`, never reports, and its ranges are fixed at 0 to 1000, while SLAAPS works in
    microseconds (1100/1500/1900). Today Manual cannot be prepared in Gazebo at all.
-2. **Gazebo model.** On 2026-11-28 a teammate's Onshape model (`slaaps_uav`) replaced `models/research_vehicle` in the
-   working tree, and decision 3 keeps it there. `gz sdf -k` accepts it with warnings, but it cannot fly yet:
-   - Its mesh URIs (`model://slaaps_uav/...`) do not match the folder, and `models/` is on no resource path.
-   - The magnetometer, barometer and GNSS sit under `<model>`, not a link, so Gazebo drops them. `gz_bridge` needs
-     `air_pressure_sensor` and a `navsat` sensor on `base_link`, and `air_speed` on an `airspeed_link`.
-   - Mass 1.979 kg and the old CAD inertia, against the current sheet (2.238 kg, the `SLA_I_*` tensor, CG 0.268 m).
-     Joint limits ±12°, against `SLA_Cn_DEF_MAX` 15°.
-   - The canard joints turn about the fuselage X axis instead of each fin's span.
-   - The rotor link is unrotated, so the motor model pushes along body Z. `k = 7.8e-5` at 5000 rad/s gives about
-     1950 N, against 43.17 N at the top of the `SLA_EDF_T` curve.
-   - There are no joint position controllers.
-3. **PX4 SITL airframe.** There is no `ROMFS/px4fmu_common/init.d-posix/airframes/22001_gz_slaaps`. The posix startup
-   finds the airframe by `<id>_<model>`, and the ID must stay 22001 because of the check in item 1.
+2. **Gazebo model.** A teammate's Onshape model is in `models/slaaps_uav`, the only copy (decision 3). The old
+   `models/research_vehicle` package is removed. `gz sdf -k` accepts the model with warnings, but it cannot fly yet.
+   State on 2026-11-29:
+   - Fixed: mass 2.238 kg on `base_link`, joint limits ±15°, joint position controllers, mesh paths (the Phase 3
+     launcher puts `models/` on the resource path), and the EDF thrust size (`SIM_GZ_SL_EDF_K`, Phase 2/3).
+   - Fixed 2026-11-29, the sensors:
+     - All five were outside any link, with their own topics, so none reached PX4. The IMU, compass, barometer and
+       GNSS now sit on `base_link` with the names `gz_bridge` reads (`imu_sensor`, `magnetometer_sensor`,
+       `air_pressure_sensor`, `navsat_sensor`). The airspeed sensor `air_speed` sits on its own `airspeed_link`, as
+       in PX4's stock airspeed model.
+     - The IMU is at the CoM plus `EKF2_IMU_POS`. The author's IMU, compass, barometer and pitot noise values are
+       kept. The GPS noise is dropped, because `gz_bridge` applies its own GPS error model.
+     - The author's pitot noise element was not SDF, so it is now written in the SDF form. gz-sensors applies pitot
+       noise in hPa before converting to Pa, so the author's 1.0 Pa is written as 0.01. Measured in PX4 held still:
+       1.0 gave a 99 Pa spread (the pitot read about 10 m/s); 0.01 gives 0.97 Pa (0.8 m/s).
+     - Result: PX4 receives all six sensor topics. Held still, the accelerometer reads (0.02, 0.05, -9.78) m/s².
+       EKF2 aligns tilt and heading and has a 3D GPS fix. No sensor or estimator health errors remain. The pitot
+       read +19.4 m/s just after the 20 m/s release, in the raw `airspeed` topic that SLAAPS launch detection reads.
+       Neither this airframe nor the board's starts `airspeed_selector`, so `airspeed_validated` is absent on both.
+     - The heading reads 95.7° with the nose facing world east (90°). The simulated compass field gives a magnetic
+       heading of 92.6°, and EKF2 adds 3.1° of declination for the simulated location. The compass is mounted
+       unrotated, so the offset comes from the simulated magnetic field, not from the model.
+     - The only arming error left is in the "system" component: SLAAPS reports configuration fault 10
+       (`NoCandidate`), meaning no SLAAPS profile was applied in these runs. Manual needs the Phase 4 data record
+       first.
+   - Open: the inertia is in the CAD frame. The roll inertia sits on the model's Z axis, so roll is about 14 times
+     too heavy and yaw 14 times too light.
+   - Open: the mass is counted twice. The fins, rotor and airspeed links add 0.435 kg to the 2.238 kg base, for
+     2.673 kg in total.
+   - Open: the canard joints turn about the fuselage X axis instead of each fin's span.
+   - Open: the rotor link is unrotated, so the motor model pushes along body Z.
+   - Found 2026-11-29: after release the uncontrolled vehicle pitches nose-down past vertical within 1.5 s and
+     tumbles. The airspeed read +19.4 m/s right after release, then changed sign as the vehicle turned over. The
+     aerodynamic setup and the inertia need fixing before Phase 5.
+3. **PX4 SITL airframe (done in Phase 3).** There was no `ROMFS/px4fmu_common/init.d-posix/airframes/22001_gz_slaaps`.
+   The posix startup finds the airframe by `<id>_<model>`, and the ID must stay 22001 because of the check in item 1.
 4. **SITL parameters.** The board values do not fit SITL:
    - `SLA_PWR_SRC 1` points at the PM08-CAN, but SITL only has `battery_simulator`.
    - `SLA_IN_INST` must name the SITL GCS MAVLink instance.
    - `SLA_DATA_STATE` is 0 at revision 16, so the flight configuration check refuses Manual. Decision 1: SITL
      declares its own synthetic record (Phase 4).
-5. **Launch.** The canards have no authority at low speed (launch gate 18 m/s). The simulation must start the vehicle
-   flying fast enough. Decision 2: air-start (Phase 3).
+5. **Launch (done in Phase 3).** The canards have no authority at low speed (launch gate 18 m/s). The simulation must
+   start the vehicle flying fast enough. Decision 2: air-start (Phase 3).
 
 ## Phases
 
@@ -81,9 +104,9 @@ Phase 0 passed.
 
 ### Phase 1: Gazebo model `slaaps`
 
-Decision 3: the teammate's model in `models/research_vehicle` is corrected in place. Its meshes
+Decision 3: the teammate's model in `models/slaaps_uav` is corrected in place. Its meshes
 (`fixed_structure.stl`, `fin.stl`, `impeller.stl`, mm, scale 0.001) stay as the visuals, with URIs
-`model://research_vehicle/...`.
+`model://slaaps_uav/...`.
 
 - Base link from the data sheet (`SLA_MASS`, `SLA_CG_*`, `SLA_I_*`), converted from body FRD to the Gazebo frame.
 - Four canard links on revolute joints at the X positions, each with a `JointPositionController`. Joint limits from
@@ -97,29 +120,113 @@ Decision 3: the teammate's model in `models/research_vehicle` is corrected in pl
 
 ### Phase 2: SLAAPS output banks in `gz_bridge` (the key code change)
 
-- Add `GZMixingInterfaceSlaaps` with two outputs named `PWM_MAIN` (4 canards) and `PWM_AUX` (AUX1 EDF), enabled by a
-  new `CONFIG_SLAAPS_GZ_OUTPUTS` in `boards/px4/sitl/slaaps.px4board`.
-- Report outputs to SLAAPS (`reportSlaapsInventory`) as `src/drivers/pwm_out/PWMOut.cpp:217` does, so preparation,
-  first command, handled acknowledgement and recovery run through the real path.
-- Inside the bridge, convert microseconds to canard angle (`SLA_Cn_PWM_NEG/CTR/POS` to +-`SLA_Cn_DEF_MAX`, honoring
-  the reversed mask) and microseconds to EDF thrust (1000 to 2000 us, zero means stop).
-- Define the `PWM_MAIN_*` and `PWM_AUX_*` parameters with
-  `Tools/slaaps/configuration/generate_native_pwm_metadata.py`, as the native test target already does in
-  `src/modules/simulation/pwm_out_sim/CMakeLists.txt`.
-- Leave the stock `SIM_GZ_*` outputs unassigned so there is never a second output owner.
-- This touches safety-relevant output code: host tests and a native run are required.
+As built (2026-11-29), enabled by `CONFIG_SLAAPS_GZ_OUTPUTS` in `boards/px4/sitl/slaaps.px4board`:
+
+- `GZMixingInterfaceSlaaps` (`src/modules/simulation/gz_bridge`) is one output bank. Two are created: `PWM_MAIN`
+  (8 channels, PX4IO timer groups) and `PWM_AUX` (9 channels, 6X FMU timer groups). Each owns its `MixingOutput` and
+  reports to SLAAPS (`reportSlaapsInventory`) as `pwm_out` and `px4io` do, so preparation, commands, handled
+  acknowledgements and recovery take the real path. Channel rates come from `PWM_<bank>_TIMn`, read once at start
+  like the board drivers (the settings need a reboot).
+- The banks exist only on the dedicated airframe (`SYS_AUTOSTART` 22001). There, `gz_bridge` starts none of its stock
+  `SIM_GZ_*` outputs, so they cannot drive anything whatever their functions are.
+- `pwm_out_sim` also uses the `PWM_MAIN` prefix and always starts in SITL. In this build it never claims a SLAAPS bank
+  (`excludeSlaapsBank`); a second bank endpoint would end the real owner's lifetime.
+- The `PWM_MAIN_*` and `PWM_AUX_*` parameters come from `Tools/slaaps/configuration/generate_native_pwm_metadata.py`
+  through `src/modules/simulation/pwm_out_sim/CMakeLists.txt`, as in the native test target. The board's
+  `slaaps_outputs.params` therefore loads unchanged.
+- Pulses become plant commands in `SlaapsGzConversion.hpp`, the inverse of the SLAAPS mappings:
+  - Canard: the channel's MIN/CENT/MAX (equal to the corrected `SLA_Cn_PWM_NEG/CTR/POS`) map to
+    ±`SLA_Cn_DEF_MAX`, honoring the reversed mask. No pulse means the servo holds its position.
+  - EDF: no pulse or a pulse at or below MIN stops the motor. Otherwise the normalized command gives the `SLA_EDF_T`
+    thrust, and the rotor velocity command is `w = sqrt(thrust / k)` with `k = SIM_GZ_SL_EDF_K`. That parameter must
+    equal the model's `motorConstant`. It defaults to 0 (unconfigured), and then any EDF command above the stop pulse
+    is not handled and the motor stays stopped.
+- Plant topics are the stock ones, mapped by function: canard n drives joint `servo_<n-1>` on
+  `/model/<model>/servo_<n-1>`, and the EDF is motor 0 on `/<model>/command/motor_speed`. One shared publisher set
+  serves both banks, because a gz-transport node cannot advertise a topic twice.
+- As on the board's drivers, a channel that a write does not carry gets no pulse, and a write is handled only if every
+  published command succeeded.
+- Host tests: `Tools/slaaps/configuration/GzOutputConversionTest.cpp` round-trips every canard and EDF command
+  against `canardPulse()` and `commandToThrust()`.
+- Consequence for Phase 1: at the model's current `motorConstant` 7.8e-5, full `SLA_EDF_T` thrust (43.17 N) needs only
+  744 rad/s. That value works if `SIM_GZ_SL_EDF_K` is set to match; the about 1950 N figure assumed 5000 rad/s.
+
+**Result 2026-11-29.**
+- Host tests: `Tools/slaaps/verify_configuration.py` passed with 4598 checks in each of the debug, release and
+  sanitized builds. The changed C/C++ files pass the astyle check.
+- Native build: `Tools/slaaps/build_native.py` gave NATIVE LINK PASS (`/var/tmp/slaaps-native-u2u13_bs`).
+- Surrogate run: airframe 22001, headless, with the stock `rc_cessna` as the plant. It used a scratch airframe and
+  the board's `slaaps_vehicle`, `slaaps_canard_trims` and `slaaps_outputs` parameters.
+  - The stock gz outputs did not start, and `pwm_out_sim` claimed no bank.
+  - Both banks reported. `PWM_MAIN` drove MAIN1-8 and `PWM_AUX` drove AUX1-4, as the board's timer settings give.
+  - After `SLA_CFG_APPLY`, SLAAPS reported `routing_fault=0` and `inventory_fault=0`.
+  - Disarmed, the EDF stop frame was written and handled, and the motor got 0 rad/s.
+- Servo bench on canard 1:
+  - Activation replies came in 4 to 20 ms (limit 35 ms).
+  - Each bank acknowledged every command one 4 ms simulation step after it was published, and every write was
+    handled (2346 of 2346 on `PWM_MAIN` in the final run).
+  - The Gazebo `servo_0` command followed the stick, up to ±0.210 rad. That is 12.04°: the ±0.8 bench travel of
+    15° after whole-microsecond rounding.
+- Finding 1, fixed:
+  - Under lockstep the POSIX HRT thread could sleep through newly queued work for up to 1 s. Every interval-scheduled
+    work item then paused together, including the SLAAPS supervisor and both banks.
+  - The supervisor's next routing capture then found both bank reports about 1 s old (stale) and cancelled the session.
+  - `platforms/common/work_queue/hrt_thread.c` now wakes every 1 ms under lockstep, as it already did on QURT. This
+    affects every lockstep SITL build. The board is not affected, because it has real timer interrupts.
+- Finding 2, open, for Phase 4: the bench's first command waits for the next pilot sample.
+  - In the logged run it was published 36 ms after activation, against the 40 ms `SLA_BN_FIRST_US` budget.
+  - With 25 Hz input (QGC's rate and the test sender's), 4 of 6 entries failed with worker status `OutputRejected`.
+    The one instrumented failure missed the first-command deadline with no acknowledgement. One failure with an 80 ms
+    budget was not instrumented, so a larger budget is not yet shown to be enough.
+  - The one entry with 50 Hz input ran.
+  - Phase 4 must settle the SITL input rate and first-command budget, and check the Manual budgets the same way.
+- Not yet run: EDF bench and Manual. They need the Phase 4 power and data-record settings and the Phase 1 model.
 
 ### Phase 3: startup and launcher
 
-- `ROMFS/px4fmu_common/init.d-posix/airframes/22001_gz_slaaps` sets `VEHICLE_TYPE slaaps` (which runs
-  `rc.slaaps_apps`), `PX4_SIMULATOR=gz` and `SIM_GZ_EN 1`.
-- A world `slaaps_launch.sdf` that air-starts the vehicle (decision 2): airborne at about 20 m/s, above the 18 m/s
-  launch gate.
-- `scripts/sitl/run_slaaps_gz.sh` reuses the bind-mount logic of `run_fixed_wing_sitl.sh` and runs
-  `make px4_sitl_slaaps gz_slaaps`.
-- Model path: `px4-rc.gzsim` only spawns from the upstream `Tools/simulation/gz/models` submodule. Instead the
-  launcher starts `gz sim` with the project world and model, and PX4 attaches with `PX4_GZ_MODEL_NAME`, a path the
-  script already supports.
+As built (2026-11-29):
+
+- **Airframe** `ROMFS/px4fmu_common/init.d-posix/airframes/22001_gz_slaaps`:
+  - Sets `VEHICLE_TYPE slaaps` (which runs `rc.slaaps_apps`), `PX4_SIMULATOR=gz` and `SIM_GZ_EN 1`.
+  - Attaches PX4 to the model `slaaps_uav_0` in the world `slaaps_launch`.
+  - Sets `SIM_GZ_SL_EDF_K` to 7.8e-5, the `motorConstant` in the model's SDF. Change the two together.
+- **World** `worlds/slaaps_launch.sdf`, on the PX4 default world's settings.
+  - The air-start has two steps, because PX4 must see the vehicle at rest while the estimator aligns and the pilot
+    arms.
+  - Hold: the model `slaaps_uav_0` starts 50 m above the ground, held by a `DetachableJoint` to a fixed launch post.
+  - Release: on `/slaaps/air_start/release` the joint detaches. A new Gazebo system then sets 20 m/s along the nose
+    for three physics steps (`src/modules/simulation/gz_plugins/air_start`).
+  - Height and speed are scenario settings, not vehicle data.
+- **Launcher** `scripts/sitl/run_slaaps_gz.sh`:
+  - Needs no sudo. It runs the newest build from `Tools/slaaps/build_native.py`, or `--build DIR`.
+  - Reaches the checkout through a space-free link, starts Gazebo with the project world (a window unless
+    `--headless`), then PX4. The PX4 shell runs in the terminal unless `--daemon`.
+  - `--params FILE` applies QGC parameter files at every start, after the airframe; later files win.
+  - `run_slaaps_gz.sh release` releases the vehicle.
+  - It does not use the bind-mount route of `run_fixed_wing_sitl.sh`, because that needs sudo. The target
+    `make px4_sitl_slaaps gz_slaaps` exists, but it cannot start the project world.
+- `Tools/slaaps/build_native.py` now stages the SITL airframes and the plugin.
+
+**Result 2026-11-29.**
+- Native build `/var/tmp/slaaps-native-jmjk2zua` passed. The plugin passes the astyle check and the launcher passes
+  shellcheck.
+- Run from the checkout path (which has spaces), headless, with `slaaps_vehicle`, `slaaps_canard_trims` and
+  `slaaps_outputs`:
+  - PX4 started on 22001 and attached to `slaaps_uav_0` in `slaaps_launch`.
+  - Both banks reported, and after `SLA_CFG_APPLY` SLAAPS showed `routing_fault=0`.
+  - Each canard topic and the motor topic has the bank as publisher and the model's controller as subscriber.
+- Hold and release:
+  - The vehicle held at (0, 0, 50) m.
+  - On release the joint detached, and Gazebo's log shows the air-start.
+  - The vehicle left along its nose at 18.4 m/s, then 17.5 m/s, measured over the first two seconds in wall-clock
+    samples. It slowed with drag and fell, since nothing was flying it.
+- PX4 gets no sensor data from the model yet: no accelerometer, gyro, barometer, compass or GPS (Phase 1). It cannot
+  arm until the model is fixed.
+- The board parameter files include CAN settings that SITL does not have (`UAVCAN_*`). PX4 reports them as not
+  found, which is harmless. Phase 4's overlay replaces the board-only values.
+- Stock Cessna baseline, rechecked with the lockstep timer change on `px4_sitl_default` built from the same tree: it
+  armed, took off automatically, climbed to 30 m and loitered at 30 ± 0.3 m and about 14.5 m/s.
+- Not yet tried: the Gazebo window, and QGroundControl and the gamepad on this world.
 
 ### Phase 4: SITL parameter overlay `Tools/slaaps/parameters/slaaps_sitl.params`
 
@@ -163,8 +270,10 @@ Loaded on top of `slaaps_vehicle.params` and `slaaps_outputs.params`. Every over
 ## Risks
 
 - **Modeled plant.** Aerodynamics and the EDF model are modeled, not measured.
-- **Timing.** Lockstep should make the activation budgets (6500/5000 us) more repeatable than the wall-clock native
-  verifiers, which fail intermittently on WSL. Re-check this.
+- **Timing.** Lockstep should make the activation budgets more repeatable than the wall-clock native verifiers, which
+  fail intermittently on WSL. In the Phase 2 bench runs the banks replied in 4 to 16 ms (4 ms simulation steps). Under
+  lockstep the POSIX HRT thread could stall all interval-scheduled work for up to 1 s; that is fixed (Phase 2 result).
+  Re-check against the Manual budgets in Phase 5.
 - **Rendering.** The window opens since the WSL 3.0.5 update, but on 2026-11-28 the Gazebo GUI still rendered on
   the CPU: it loaded Mesa's software renderer and none of WSL's D3D12 GPU libraries. That is slower, and moving it
   to the GPU is still open.
@@ -174,9 +283,10 @@ Loaded on top of `slaaps_vehicle.params` and `slaaps_outputs.params`. Every over
 1. **Data record in SITL.** SITL gets a separate synthetic data record, declared in the SITL overlay (Phase 4). The
    vehicle record is unchanged. Not chosen: waiting until revisions 16/17 are declared Calibrated.
 2. **Launch method.** Air-start at about 20 m/s (Phase 3). Not chosen: an emulated hand-throw or a rail fixture.
-3. **Model location.** The teammate's Onshape model replaces `models/research_vehicle` and stays in the project
-   directory, attached with `PX4_GZ_MODEL_NAME` (Phases 1 and 3). Not chosen: a fork of the `PX4-gazebo-models`
-   submodule.
+3. **Model location.** The teammate's Onshape model stays in the project directory as `models/slaaps_uav`, the only
+   copy, attached with `PX4_GZ_MODEL_NAME` (Phases 1 and 3). The old `models/research_vehicle` package is removed.
+   Revised the same day: the first version kept the model in `models/research_vehicle`. Not chosen: a fork of the
+   `PX4-gazebo-models` submodule.
 
 ## Estimate
 
