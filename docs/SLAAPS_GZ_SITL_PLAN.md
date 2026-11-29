@@ -365,6 +365,22 @@ Aerodynamics brought in line with the data record (2026-11-29), and Phase 5 agai
   - As-built tail: roll diverged first (-4.4 rad/s at 0.5 s, -16 rad/s by 1.3 s, canards saturated), as the data
     record predicts: isolated-canard roll authority about 0.044 N m at 20 m/s against the 0.05 N m EDF torque.
 
+Enlarged tail fins and drag (2026-11-29):
+
+- The project lead decided to enlarge the tail fins. The model's tail is now 110 mm exposed span x 125 mm chord per
+  fin (lift slope 1.321 /rad by the record's method; estimated neutral point about 26 mm behind the CG), drawn as flat
+  plates over the original mesh. Their added mass is not yet known and is not modeled.
+- Zero-lift drag through Gazebo's AdvancedLiftDrag, CD0 only: CD0 0.362 on the 85 mm body section (CD*S 0.00206 m^2),
+  a component build-up at 25 m/s (fuselage 0.000647, canards 0.000444, enlarged fins 0.000778, plus 10%). Estimated,
+  not measured: 0.8 N at 25 m/s, 2.0 N at 40 m/s. Checked in the plant: at full EDF the forward specific force fell
+  from 19.1 to 16.3 m/s^2 by about 72 m/s, against 16.4 predicted. The EDF thrust lapse with airspeed is still not
+  modeled, so the speed keeps building at full throttle.
+- Scripted runs need QGroundControl's joystick off: PX4 keeps the first MAVLink stick source, so a connected QGC
+  wins over the test sender whatever its system ID or MAVLink instance.
+- Phase 5, flight configuration, EDF at full before release: SLAAPS held the vehicle until it reached the ground about
+  3.2 s after release. The EDF torque rolled it to -76 deg by 1.1 s and SLAAPS brought it back to level by 2.9 s; pitch
+  held at 12 to 13 deg nose-down (canards below 0.5); 74 m/s at 2.9 s.
+
 ### Phase 6: repeatable check
 
 - A headless smoke test using pymavlink: send `MANUAL_CONTROL`, enter Manual, and check that canard joint angles
