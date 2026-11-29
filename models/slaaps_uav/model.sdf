@@ -72,6 +72,61 @@
         </geometry>
       </collision>
 
+      <!-- SENSORS, on base_link with the names and default topics PX4's gz_bridge reads
+           (/world/<world>/model/<model>/link/base_link/sensor/<name>/...). A sensor outside a link, or one with its
+           own <topic>, never reaches PX4. The IMU sits at the CoM plus EKF2_IMU_POS (8 mm aft, 10 mm up), so the
+           simulated lever arm matches what PX4 assumes; the others sit at the CoM. IMU, compass and barometer noise
+           as before. GPS has no noise here because gz_bridge applies its own GPS error model. -->
+      <sensor name="imu_sensor" type="imu">
+        <gz_frame_id>base_link</gz_frame_id>
+        <always_on>1</always_on>
+        <update_rate>250</update_rate>
+        <pose>0.260 0 0.010 0 0 0</pose>
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.0003</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.0003</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.0003</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
+      </sensor>
+
+      <sensor name="magnetometer_sensor" type="magnetometer">
+        <gz_frame_id>base_link</gz_frame_id>
+        <always_on>1</always_on>
+        <update_rate>50</update_rate>
+        <pose>0.268 0 0 0 0 0</pose>
+        <magnetometer>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.00008</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.00008</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.00008</stddev></noise></z>
+        </magnetometer>
+      </sensor>
+
+      <sensor name="air_pressure_sensor" type="air_pressure">
+        <gz_frame_id>base_link</gz_frame_id>
+        <always_on>1</always_on>
+        <update_rate>20</update_rate>
+        <pose>0.268 0 0 0 0 0</pose>
+        <air_pressure>
+          <reference_altitude>0</reference_altitude>
+          <pressure>
+            <noise type="gaussian"><mean>0</mean><stddev>5.0</stddev></noise>
+          </pressure>
+        </air_pressure>
+      </sensor>
+
+      <sensor name="navsat_sensor" type="navsat">
+        <gz_frame_id>base_link</gz_frame_id>
+        <always_on>1</always_on>
+        <update_rate>10</update_rate>
+        <pose>0.268 0 0 0 0 0</pose>
+      </sensor>
     </link>
 
     <!-- ============================================================
@@ -553,96 +608,42 @@
     </plugin>
 
     <!-- ============================================================
-         SENSORS: IMU, Magnetometer, Barometer, GPS, Airspeed
-         All mounted at CoM on base_link, with explicit topic names
-         for PX4 gz_bridge integration.
+         AIRSPEED (pitot): its own link, as in PX4's stock airspeed model, because gz_bridge reads
+         /world/<world>/model/<model>/link/airspeed_link/sensor/air_speed/air_speed. The sensor measures along the
+         link's X axis, which points along the nose. Placed at the CoM; the real pitot is on a nose boom.
          ============================================================ -->
-
-    <!-- IMU (accelerometer + gyro) at CoM -->
-    <sensor name="imu" type="imu">
-      <always_on>1</always_on>
-      <update_rate>250</update_rate>
+    <link name="airspeed_link">
       <pose>0.268 0 0 0 0 0</pose>
-      <topic>imu</topic>
-      <imu>
-        <angular_velocity>
-          <x><noise type="gaussian"><mean>0</mean><stddev>0.0003</stddev></noise></x>
-          <y><noise type="gaussian"><mean>0</mean><stddev>0.0003</stddev></noise></y>
-          <z><noise type="gaussian"><mean>0</mean><stddev>0.0003</stddev></noise></z>
-        </angular_velocity>
-        <linear_acceleration>
-          <x><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></x>
-          <y><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></y>
-          <z><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></z>
-        </linear_acceleration>
-      </imu>
-    </sensor>
+      <inertial>
+        <mass>0.015</mass>
+        <inertia>
+          <ixx>1e-05</ixx>
+          <iyy>1e-05</iyy>
+          <izz>1e-05</izz>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <sensor name="air_speed" type="air_speed">
+        <gz_frame_id>airspeed_link</gz_frame_id>
+        <always_on>1</always_on>
+        <update_rate>50</update_rate>
+        <!-- The author's pressure noise, 1.0 Pa. Their <pressure_noise> element is not SDF, so it is written here
+             in the SDF form. gz-sensors applies this noise in hPa before converting to Pa (measured in PX4: a
+             stddev of 1.0 here gives 99 Pa), so 1.0 Pa is 0.01. -->
+        <air_speed>
+          <pressure>
+            <noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise>
+          </pressure>
+        </air_speed>
+      </sensor>
+    </link>
 
-    <!-- Magnetometer (compass) at CoM -->
-    <sensor name="magnetometer" type="magnetometer">
-      <always_on>1</always_on>
-      <update_rate>50</update_rate>
-      <pose>0.268 0 0 0 0 0</pose>
-      <topic>magnetometer</topic>
-      <magnetometer>
-        <x><noise type="gaussian"><mean>0</mean><stddev>0.00008</stddev></noise></x>
-        <y><noise type="gaussian"><mean>0</mean><stddev>0.00008</stddev></noise></y>
-        <z><noise type="gaussian"><mean>0</mean><stddev>0.00008</stddev></noise></z>
-      </magnetometer>
-    </sensor>
-
-    <!-- Barometer / Air Pressure Sensor at CoM -->
-    <sensor name="air_pressure_sensor" type="air_pressure">
-      <always_on>1</always_on>
-      <update_rate>20</update_rate>
-      <pose>0.268 0 0 0 0 0</pose>
-      <topic>air_pressure</topic>
-      <air_pressure>
-        <reference_altitude>0</reference_altitude>
-        <pressure>
-          <noise type="gaussian"><mean>0</mean><stddev>5.0</stddev></noise>
-        </pressure>
-      </air_pressure>
-    </sensor>
-
-    <!-- GPS / GNSS NavSat receiver at CoM -->
-    <sensor name="navsat_sensor" type="gps">
-      <always_on>1</always_on>
-      <update_rate>10</update_rate>
-      <pose>0.268 0 0 0 0 0</pose>
-      <topic>navsat</topic>
-      <gps>
-        <position_sensing>
-          <horizontal>
-            <noise type="gaussian"><mean>0</mean><stddev>2.0</stddev></noise>
-          </horizontal>
-          <vertical>
-            <noise type="gaussian"><mean>0</mean><stddev>3.0</stddev></noise>
-          </vertical>
-        </position_sensing>
-        <velocity_sensing>
-          <horizontal>
-            <noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise>
-          </horizontal>
-          <vertical>
-            <noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise>
-          </vertical>
-        </velocity_sensing>
-      </gps>
-    </sensor>
-
-    <!-- Airspeed sensor at CoM (differential pressure)
-         Estimates true airspeed from vehicle velocity and wind.
-         Requires wind model in world for realistic behavior. -->
-    <sensor name="airspeed_sensor" type="air_speed">
-      <always_on>1</always_on>
-      <update_rate>50</update_rate>
-      <pose>0.268 0 0 0 0 0</pose>
-      <topic>airspeed</topic>
-      <air_speed>
-        <pressure_noise type="gaussian"><mean>0</mean><stddev>1.0</stddev></pressure_noise>
-      </air_speed>
-    </sensor>
+    <joint name="airspeed_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>airspeed_link</child>
+    </joint>
 
   </model>
 </sdf>
