@@ -66,18 +66,26 @@ gains or replace the flight-test plan ([SLAAPS_FLIGHT_TEST_PLAN.md](SLAAPS_FLIGH
        744 rad/s the released plant gained speed at about 18.6 m/s², against 43.17 N / 2.238 kg = 19.3 m/s².
      - The tail fins stand at 45/135/225/315° (X pattern, from the fuselage mesh); their `LiftDrag` normals now
        point tangentially at each station. Before, all four pointed along ±Y, so the tail gave no pitch stiffness.
-   - Open, needs the project lead (physical values):
-     - Canard layout. `docs/PROJECT_CONTEXT.md` (2026-10-27, servo bench 2026-11-05) places the canards in an X
-       layout, 40 mm from the centreline, servo 1 top right seen from behind, and the data sheet's canard
-       derivatives assume it. The model has them in a + layout about 33 mm out, with `servo_0` at the bottom. The
-       fuselage mesh does not settle it.
-     - Aerodynamics. With the EDF off, the released plant still pitches past vertical in about 1.5 s. From the
-       model's own `LiftDrag` values, per radian of angle of attack, the two pitch-plane canards (0.00568 m² each,
-       0.131 m ahead of the CG) give about 0.0067 q of destabilizing moment and the X tail (0.0045 m² per fin,
-       0.158 m behind) about 0.0050 q of stabilizing moment, so the model is statically unstable in pitch and yaw.
-       The data sheet assumes 0.003077 m² per canard (0.0506 × 0.0608 m); the model's fins are 0.0688 m chord.
-     - EDF reaction torque. `momentConstant` 0.01 m gives 0.43 N·m about the roll axis at full thrust. With the
-       correct roll inertia that spins the vehicle up within 0.5 s, and Gazebo's ODE solver failed soon after.
+   - Decided by the project lead 2026-11-29 and built the same day:
+     - Canard layout: X. The canards sit 40 mm from the centreline at 45°, canard 1 top right seen from behind,
+       then clockwise, as in `docs/PROJECT_CONTEXT.md`; joint `servo_N` drives SLAAPS canard N+1, and the links are
+       renamed `canard_1` to `canard_4`. The base link is derived again for the new fin positions.
+     - Canard size: the model's fins (68.8 mm chord, 0.00568 m² per canard) are accurate to the vehicle. The data
+       sheet's modeled canard derivatives assumed 0.003077 m² per canard (0.0506 × 0.0608 m), so they are
+       smaller than this geometry implies; the vehicle record is unchanged.
+     - EDF reaction, from flight log 76: when the EDF stopped from full throttle the roll rate rose 23.6 rad/s in
+       about 80 ms, with no sustained roll torque while it ran (at most about 0.1 N·m). `momentConstant` is now 0.
+       Gazebo returns the rotor's angular momentum to the airframe as the motor model spins it down, so the kick
+       comes from the rotor's spin inertia, calibrated to 1.19e-4 kg·m² at the model's 744 rad/s full-thrust speed:
+       measured in the plant the same way as in the log, the kick is 23.6 rad/s and peaks within 80 ms.
+   - Still open:
+     - Static stability. With the X layout the pitch-plane canard area is the same as before, so the released plant
+       still pitches past vertical within about 1.5 s with the EDF off: by the model's own `LiftDrag` values the
+       canards give about 0.0067 q of destabilizing moment per radian against 0.0050 q from the tail. The tail and
+       fuselage values are the model's estimates, not measurements. If they are right, the vehicle relies on SLAAPS
+       to stay nose-first.
+     - Roll damping. After the kick the model's roll rate decays about four times faster than in log 76 (about
+       2 /s against 0.5 /s).
 3. **PX4 SITL airframe (done in Phase 3).** There was no `ROMFS/px4fmu_common/init.d-posix/airframes/22001_gz_slaaps`.
    The posix startup finds the airframe by `<id>_<model>`, and the ID must stay 22001 because of the check in item 1.
 4. **SITL parameters (done in Phase 4).** The board values do not fit SITL:
@@ -291,6 +299,10 @@ Results (2026-11-29, held on the post):
   rate and battery samples were all on time (largest gaps 24, 8, 8 and 12 ms); the failing bank had read a
   permission with sequence advanced and decision time unchanged.
 - After the fix: 6 of 6 runs at 50 Hz and 4 of 4 at 25 Hz held Manual until the script disarmed.
+- With the X-layout model: 5 of 6 runs at 25 Hz held. In the one drop, neither bank acknowledged a frame valid for
+  28 ms (both normally answer in 4 to 8 ms), with no repeated permission; WSL had restarted shortly before. Open:
+  the frame validity (`SLA_STATE_AGE` 40 ms from the attitude sample) leaves little slack for a host stall in SITL,
+  where Gazebo keeps stepping while PX4 threads wait.
 - Stick sweep at 25 Hz while armed: full roll stick drives canard 1 to about -10 deg and canard 3 to about +6 deg,
   following the stick with a rate controller's lag and reversing with it.
 - Host suite 4598 checks in each of debug, release and sanitized: pass. Native `verify_native.py` on the wall-clock
