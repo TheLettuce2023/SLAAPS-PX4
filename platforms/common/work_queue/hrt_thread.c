@@ -138,13 +138,17 @@ static void hrt_work_process(void)
 	/* Default to sleeping for 1 sec */
 	next  = 1000000;
 
-#ifdef __PX4_QURT
+#if defined(__PX4_QURT) || defined(ENABLE_LOCKSTEP_SCHEDULER)
 	// In Posix certain signals wake up a sleeping thread but it isn't the case
 	// with the Qurt POSIX implementation. So rather than assume we can come out
 	// of the sleep early by a signal we just wake up more often. The best way to
 	// fix this would be to move to a px4_sem_timedwait. But the current implementation
 	// of that function on Qurt uses this hrt_thread! So, it would all have to be
 	// re-written to use Qurt semaphores which do have timed waits.
+	// With the lockstep scheduler, px4_usleep() is a condition wait on simulation
+	// time that the wake-up signal does not end either. Work queued meanwhile with an
+	// earlier deadline then waited out the whole sleep, up to 1 s, which stalled every
+	// interval-scheduled work item together.
 	next = 1000;
 #endif
 
