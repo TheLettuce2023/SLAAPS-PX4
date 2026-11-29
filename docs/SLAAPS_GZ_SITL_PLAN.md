@@ -318,6 +318,29 @@ Results (2026-11-29, held on the post):
   works, then fly.
 - Check `slaaps status` (activation reply times, banks received) and review the ulog.
 
+First attempts (2026-11-29, scripted centred sticks at 25 Hz, throttle low, so the EDF stayed off; held 50 m up, released
+at 20 m/s):
+
+- Timing fix first. Two Manual sessions dropped with the frame expired and neither bank's acknowledgement in. With 4 ms
+  physics steps the 10 ms supervisor and bank cycles ran at 12 and 20 ms, frames were valid for only 28 ms, and a
+  bank could poll past the end of the frame it held. `worlds/slaaps_launch.sdf` now steps at 1 ms: commands every
+  10 ms as configured, valid 32 to 34 ms, both banks acknowledging within 1 ms, and 6 of 6 sessions held.
+- `slaaps_sitl.params` no longer restates `SLA_FLT_STAGE`, so the chosen profile sets the flight stage.
+- Run A, vehicle file only (captive stage, gains modeled at 40 m/s): SLAAPS stayed engaged after release and pushed
+  nose-down with all four canards (the bench's stick-forward pattern; checked against the X-layout geometry). The
+  pitch-up still grew: 5.8 deg at 0.5 s, 44 deg at 1.0 s, past vertical at 1.4 s; commands were only -0.09 at 0.5 s
+  and about -0.65 by 1.8 s. SLAAPS's state monitor (worker `ControlRejected`, `ManualWorker.hpp:241`) ended the session
+  at about 2.2 s.
+- Run B, flight configuration (`slaaps_launch.params` rev 17: launcher stage, gains modeled at 25 m/s): "launch
+  airspeed reached, attitude authority on" at release. The higher gains slowed the start (5.5 deg at 0.6 s against
+  10.8), but all four canards reached their 0.8 limit (12 deg) by 1.1 s, the pitch passed vertical at about 1.6 s, and
+  the monitor ended the session at about 2.5 s.
+- Reading: once the body angle of attack exceeds the canards' 12 deg travel, canards ahead of the CG cannot make a
+  nose-down moment, so the loop has to catch the divergence in the first few tenths of a second. With the model's
+  aerodynamics (statically unstable by its own tail and fuselage estimates; divergence e-folding in about 0.3 s) and
+  the record's gains, it does not. Whether the vehicle is this unstable depends on the tail and fuselage values,
+  which are estimates.
+
 ### Phase 6: repeatable check
 
 - A headless smoke test using pymavlink: send `MANUAL_CONTROL`, enter Manual, and check that canard joint angles
