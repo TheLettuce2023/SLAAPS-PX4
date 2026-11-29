@@ -1,0 +1,32 @@
+# SLAAPS SITL overlay (Gazebo, airframe 22001_gz_slaaps). SITL ONLY: never load this file on the board.
+# Load AFTER slaaps_vehicle.params, slaaps_canard_trims.params and slaaps_outputs.params, for example:
+#   scripts/sitl/run_slaaps_gz.sh --params Tools/slaaps/parameters/slaaps_vehicle.params \
+#     --params Tools/slaaps/parameters/slaaps_canard_trims.params --params Tools/slaaps/parameters/slaaps_outputs.params \
+#     --params Tools/slaaps/parameters/slaaps_sitl.params
+# Then, disarmed, apply the profile as on the board: SLA_CFG_KIND 1 (stabilized manual), then increase SLA_CFG_APPLY.
+#
+# Data record (decision 1, project lead 2026-11-28): SITL declares its own synthetic record for the simulated vehicle only.
+# Its values are the data sheet as the Gazebo model slaaps_uav represents it; nothing in this record is measured, and
+# the Calibrated state below is a declaration about the simulated vehicle, not about the aircraft. The vehicle record
+# 20261110 (slaaps_vehicle.params) is unchanged.
+1	1	SLA_DATA_REC	20261128	6
+1	1	SLA_DATA_REV	1	6
+1	1	SLA_DATA_STATE	1	6
+#
+# Propulsion power: SITL has no PM08-CAN, only battery_simulator. It publishes battery 1 (battery_status instance 0,
+# id 1) with source 0 (power module), and only while BAT1_SOURCE is 0. 10 cells between BAT1_V_EMPTY and BAT1_V_CHARGED
+# (PX4 defaults 3.6 and 4.05 V) give 36 to 40.5 V, inside SLA_PWR_VMIN/VMAX 30 to 42 V; SIM_BAT_MIN_PCT (default 50)
+# stops the simulated drain at 38.25 V.
+1	1	BAT1_SOURCE	0	6
+1	1	BAT1_N_CELLS	10	6
+1	1	SLA_PWR_SRC	0	6
+1	1	SLA_PWR_INST	0	6
+1	1	SLA_PWR_ID	1	6
+#
+# Unchanged from the board, restated so the SITL set is complete in one place: pinned MAVLink input from QGC
+# (system 255, component 190) on MAVLink instance 0, which in SITL is the UDP ground-station link, and the captive stage.
+1	1	SLA_IN_SOURCE	2	6
+1	1	SLA_IN_INST	0	6
+1	1	SLA_IN_SYS	255	6
+1	1	SLA_IN_COMP	190	6
+1	1	SLA_FLT_STAGE	1	6
