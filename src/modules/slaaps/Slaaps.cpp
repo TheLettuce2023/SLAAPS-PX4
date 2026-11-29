@@ -280,6 +280,7 @@ private:
 	uint64_t _permission_sequence{};
 	uORB::ResearchSubscription _permission_lifetime{ORB_ID::slaaps_manual_permission};
 	uORB::Publication<slaaps_manual_permission_s> _permission{ORB_ID::slaaps_manual_permission};
+	slaaps_manual_permission_s _permission_last{}; // Last message published on _permission
 	uORB::ResearchSubscription _main_ready_lifetime{ORB_ID::slaaps_manual_ready_main};
 	uORB::ResearchSubscription _aux_ready_lifetime{ORB_ID::slaaps_manual_ready_aux};
 	uORB::ResearchSubscription _main_ack_lifetime{ORB_ID::slaaps_manual_ack_main};
@@ -806,6 +807,7 @@ void Slaaps::cancelPreparation(hrt_abstime now, slaaps::PreparationStatus status
 		slaaps_manual_permission_s invalid{};
 		invalid.timestamp = now;
 		_permission.publish(invalid);
+		_permission_last = invalid;
 	}
 
 	_preparation_pending = false;
@@ -1533,9 +1535,25 @@ bool Slaaps::publishManualPermission(hrt_abstime now, bool *waiting, slaaps::Con
 
 #endif
 	_manual_permission = permission;
-	sample.sequence = ++_permission_sequence;
+	sample.sequence = _permission_sequence + 1;
 	slaaps_manual_permission_s wire{};
-	const bool published = slaaps::encodeManualPermission(now, sample, lease, wire) && _permission.publish(wire);
+	const bool encoded = slaaps::encodeManualPermission(now, sample, lease, wire);
+
+	// Two supervisor cycles can run at one clock value (lockstep SITL advances the clock in whole simulation steps).
+	// A bank rejects a new decision sequence that carries no later decision time, so an unchanged decision already
+	// published at this instant stands as published instead of going out again under a new sequence.
+	slaaps_manual_permission_s republished = wire;
+	republished.sequence = _permission_last.sequence;
+	const bool already_published = encoded && _permission_last.sequence && wire.timestamp == _permission_last.timestamp
+				       && memcmp(&republished, &_permission_last, sizeof(republished)) == 0;
+	bool published = already_published;
+
+	if (!already_published) {
+		++_permission_sequence;
+		published = encoded && _permission.publish(wire);
+
+		if (published) { _permission_last = wire; }
+	}
 
 	if (published && edf && permission.commissioning_admitted) { _bench_edf_granted = true; }
 
@@ -2048,6 +2066,7 @@ void Slaaps::beginReentry(hrt_abstime now)
 		slaaps_manual_permission_s invalid{};
 		invalid.timestamp = now;
 		_permission.publish(invalid);
+		_permission_last = invalid;
 	}
 
 	_preparation_pending = false;
@@ -2256,6 +2275,7 @@ bool Slaaps::publishRecoveryPermission(hrt_abstime now, const actuator_armed_s &
 
 	if (!slaaps::encodeManualPermission(now, sample, lease, wire) || !_permission.publish(wire)) { return false; }
 
+	_permission_last = wire;
 	_manual_permission = permission;
 	return true;
 }
