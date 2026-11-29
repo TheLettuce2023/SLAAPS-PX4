@@ -13,10 +13,13 @@
 -->
 <sdf version="1.9">
   <world name="slaaps_launch">
+    <!-- 1 ms steps, not PX4's usual 4 ms. In lockstep the PX4 clock advances in whole physics steps, so a 4 ms step turns
+         SLAAPS's 10 ms supervisor and bank cycles into 12 ms ones and can push a bank's poll past the 28 to 36 ms
+         validity of the frame it holds; SLAAPS then drops Manual with the frame expired. -->
     <physics type="ode">
-      <max_step_size>0.004</max_step_size>
+      <max_step_size>0.001</max_step_size>
       <real_time_factor>1.0</real_time_factor>
-      <real_time_update_rate>250</real_time_update_rate>
+      <real_time_update_rate>1000</real_time_update_rate>
     </physics>
     <gravity>0 0 -9.8</gravity>
     <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
