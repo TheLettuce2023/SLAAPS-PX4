@@ -438,12 +438,13 @@
 
     <!-- Aerodynamic lift/drag on control surfaces (servo_0, servo_1, servo_2, servo_3).
          Airfoil: NACA 0012, chord=68.8mm, span=82.6mm, planform area=0.00568 m^2
-         Hinge at 25% chord. Standard lift/drag coefficients.
+         Hinge at 25% chord. Lift slope 1.742 /rad, the data record's finite-wing value for aspect ratio 1.20
+         (2 pi A / (2 + sqrt(4 + A^2)), docs/PROJECT_CONTEXT.md 2026-10-27); it was 4.5, close to a 2D airfoil.
          No control_joint_name: the fin link turns with its hinge, so the deflection is already in the angle of
          attack, and the control-joint term would count it twice. -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>4.5</cla>
+      <cla>1.742</cla>
       <cda>0.15</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-2.0</cla_stall>
@@ -459,7 +460,7 @@
 
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>4.5</cla>
+      <cla>1.742</cla>
       <cda>0.15</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-2.0</cla_stall>
@@ -475,7 +476,7 @@
 
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>4.5</cla>
+      <cla>1.742</cla>
       <cda>0.15</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-2.0</cla_stall>
@@ -491,7 +492,7 @@
 
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>4.5</cla>
+      <cla>1.742</cla>
       <cda>0.15</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-2.0</cla_stall>
@@ -519,11 +520,13 @@
       <timeConstantDown>0.025</timeConstantDown>
       <maxRotVelocity>5000</maxRotVelocity>
       <motorConstant>0.000078</motorConstant>
-      <!-- 0: log 76 shows no sustained roll torque while the EDF ran at full throttle (at most about 0.1 N m,
-           against 0.43 N m for the earlier 0.01), so the stators cancel the reaction torque. The stop kick comes from
-           the rotor's spin inertia instead (rotor izz). ccw spins the rotor positive about the nose, the sign of that
-           kick. -->
-      <momentConstant>0</momentConstant>
+      <!-- Steady reaction torque: 0.05 N m, measured on the stand on 2026-11-23 as constant across throttle
+           (docs/SLAAPS_LAUNCH_READINESS.md), confirmed in flight by log 66 (19 to 20 rad/s^2 of roll while the EDF ran)
+           and within the at-most-0.1 N m that log 76 allows. The motor model makes it proportional to thrust, so it is
+           matched at full thrust, the launch setting: 0.05 / 43.17 N = 0.00116 m; lower throttles get less than the
+           measured value. ccw gives it the measured sense (negative roll while running) and spins the rotor positive
+           about the nose, the sense of the stop kick, which comes from the rotor's spin inertia (rotor izz). -->
+      <momentConstant>0.00116</momentConstant>
       <commandSubTopic>command/motor_speed</commandSubTopic>
       <motorNumber>0</motorNumber>
       <rotorDragCoefficient>0.0001</rotorDragCoefficient>
@@ -534,13 +537,14 @@
 
 
     <!-- ============================================================
-         FUSELAGE AERODYNAMICS (body drag + baseline lift)
-         Applied to base_link. Models fuselage drag coefficient and
-         any angle-of-attack lift from the body.
+         FUSELAGE AERODYNAMICS: drag here; body lift in the elements below (2026-11-29). The earlier 0.5 /rad
+         acted at the CG and so gave no moment. Slender-body theory instead gives a normal force of 2 /rad on the
+         local cross-section change: forward at the nose (85 mm body), aft at the EDF-duct flare (radius 32.3 to
+         49 mm, from the mesh). The boattail between them sits near the CG and is left out. Modeled, not measured.
          ============================================================ -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>0.5</cla>
+      <cla>0</cla>
       <cda>0.04</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>0.0</cla_stall>
@@ -553,9 +557,75 @@
       <link_name>base_link</link_name>
     </plugin>
 
+    <!-- Body lift, nose, pitch plane: slender-body normal force 2 /rad on 0.005675 m^2 at x 0.46 m. -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>2.0</cla>
+      <cda>0</cda>
+      <alpha_stall>0.6</alpha_stall>
+      <cla_stall>0.0</cla_stall>
+      <cda_stall>0</cda_stall>
+      <cp>0.46 0 0</cp>
+      <area>0.005675</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 0 1</upward>
+      <link_name>base_link</link_name>
+    </plugin>
+
+    <!-- Body lift, nose, yaw plane: slender-body normal force 2 /rad on 0.005675 m^2 at x 0.46 m. -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>2.0</cla>
+      <cda>0</cda>
+      <alpha_stall>0.6</alpha_stall>
+      <cla_stall>0.0</cla_stall>
+      <cda_stall>0</cda_stall>
+      <cp>0.46 0 0</cp>
+      <area>0.005675</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 1 0</upward>
+      <link_name>base_link</link_name>
+    </plugin>
+
+    <!-- Body lift, duct flare, pitch plane: slender-body normal force 2 /rad on 0.004265 m^2 at x 0.18 m. -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>2.0</cla>
+      <cda>0</cda>
+      <alpha_stall>0.6</alpha_stall>
+      <cla_stall>0.0</cla_stall>
+      <cda_stall>0</cda_stall>
+      <cp>0.18 0 0</cp>
+      <area>0.004265</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 0 1</upward>
+      <link_name>base_link</link_name>
+    </plugin>
+
+    <!-- Body lift, duct flare, yaw plane: slender-body normal force 2 /rad on 0.004265 m^2 at x 0.18 m. -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>2.0</cla>
+      <cda>0</cda>
+      <alpha_stall>0.6</alpha_stall>
+      <cla_stall>0.0</cla_stall>
+      <cda_stall>0</cda_stall>
+      <cp>0.18 0 0</cp>
+      <area>0.004265</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 1 0</upward>
+      <link_name>base_link</link_name>
+    </plugin>
+
     <!-- ============================================================
          REAR STABILIZER FIN AERODYNAMICS (4 fixed fins in + pattern)
-         Each fin generates lift/drag based on angle of attack.
+         Each fin generates lift/drag based on angle of attack. Lift slope 0.499 /rad by the data record's
+         finite-wing method at the planform measured from the mesh (about 40 mm exposed span x 125 mm chord, A 0.32);
+         it was 3.5. Modeled, not measured.
          The fins stand at 45, 135, 225 and 315 deg around the fuselage (X pattern, from the fuselage mesh), so
          each fin's normal (upward) is tangential at its station. Until 2026-11-29 all four normals pointed along
          +-Y, so the tail gave side force only and no pitch stiffness.
@@ -564,7 +634,7 @@
     <!-- Rear fin at ~northeast (servo station angle ~95°) -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>3.5</cla>
+      <cla>0.499</cla>
       <cda>0.12</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-1.5</cla_stall>
@@ -580,7 +650,7 @@
     <!-- Rear fin at ~northwest (servo station angle ~185°) -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>3.5</cla>
+      <cla>0.499</cla>
       <cda>0.12</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-1.5</cla_stall>
@@ -596,7 +666,7 @@
     <!-- Rear fin at ~southwest (servo station angle ~275°) -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>3.5</cla>
+      <cla>0.499</cla>
       <cda>0.12</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-1.5</cla_stall>
@@ -612,7 +682,7 @@
     <!-- Rear fin at ~southeast (servo station angle ~5°) -->
     <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
       <a0>0.0</a0>
-      <cla>3.5</cla>
+      <cla>0.499</cla>
       <cda>0.12</cda>
       <alpha_stall>0.35</alpha_stall>
       <cla_stall>-1.5</cla_stall>
