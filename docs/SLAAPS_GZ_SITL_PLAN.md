@@ -52,18 +52,35 @@ gains or replace the flight-test plan ([SLAAPS_FLIGHT_TEST_PLAN.md](SLAAPS_FLIGH
      - The only arming error left is in the "system" component: SLAAPS reports configuration fault 10
        (`NoCandidate`), meaning no SLAAPS profile was applied in these runs. Manual needs the Phase 4 data record
        first.
-   - Open: the inertia is in the CAD frame. The roll inertia sits on the model's Z axis, so roll is about 14 times
-     too heavy and yaw 14 times too light.
-   - Open: the mass is counted twice. The fins, rotor and airspeed links add 0.435 kg to the 2.238 kg base, for
-     2.673 kg in total.
-   - Open: the canard joints turn about the fuselage X axis instead of each fin's span.
-   - Open: the rotor link is unrotated, so the motor model pushes along body Z.
-   - Found 2026-11-29: after release the uncontrolled vehicle pitches nose-down past vertical within 1.5 s and
-     tumbles. The airspeed read +19.4 m/s right after release, then changed sign as the vehicle turned over. The
-     aerodynamic setup and the inertia need fixing before Phase 5.
+   - Fixed 2026-11-29, mass and frames (the project lead: the fin and rotor masses are measured and come out of the
+     2.238 kg):
+     - `base_link` now carries 1.803 kg with its CoM at x = 0.252 m and an inertia derived so the whole model sums
+       to the data sheet: `SLA_MASS` 2.238 kg, CG (0.268, 0, 0) and the `SLA_I_*` tensor (body FRD, so I_xy and
+       I_xz negate in the model's FLU frame). Reassembled, the model matches all three exactly. The children keep
+       their own values: four fins 0.080 kg and the rotor 0.100 kg (measured), the pitot link 0.015 kg (PX4's stock
+       placeholder).
+     - Canard hinges turn about each fin's span (link Y, radially outward), so a positive angle is counter-clockwise
+       seen from outboard, the sense the servo bench measured. The canard `LiftDrag` blocks no longer name the
+       control joint: the fin link turns with its hinge, so the deflection is already in the angle of attack.
+     - The rotor link is turned +90° about Y, so the motor model pushes along the nose (visual turned back). At
+       744 rad/s the released plant gained speed at about 18.6 m/s², against 43.17 N / 2.238 kg = 19.3 m/s².
+     - The tail fins stand at 45/135/225/315° (X pattern, from the fuselage mesh); their `LiftDrag` normals now
+       point tangentially at each station. Before, all four pointed along ±Y, so the tail gave no pitch stiffness.
+   - Open, needs the project lead (physical values):
+     - Canard layout. `docs/PROJECT_CONTEXT.md` (2026-10-27, servo bench 2026-11-05) places the canards in an X
+       layout, 40 mm from the centreline, servo 1 top right seen from behind, and the data sheet's canard
+       derivatives assume it. The model has them in a + layout about 33 mm out, with `servo_0` at the bottom. The
+       fuselage mesh does not settle it.
+     - Aerodynamics. With the EDF off, the released plant still pitches past vertical in about 1.5 s. From the
+       model's own `LiftDrag` values, per radian of angle of attack, the two pitch-plane canards (0.00568 m² each,
+       0.131 m ahead of the CG) give about 0.0067 q of destabilizing moment and the X tail (0.0045 m² per fin,
+       0.158 m behind) about 0.0050 q of stabilizing moment, so the model is statically unstable in pitch and yaw.
+       The data sheet assumes 0.003077 m² per canard (0.0506 × 0.0608 m); the model's fins are 0.0688 m chord.
+     - EDF reaction torque. `momentConstant` 0.01 m gives 0.43 N·m about the roll axis at full thrust. With the
+       correct roll inertia that spins the vehicle up within 0.5 s, and Gazebo's ODE solver failed soon after.
 3. **PX4 SITL airframe (done in Phase 3).** There was no `ROMFS/px4fmu_common/init.d-posix/airframes/22001_gz_slaaps`.
    The posix startup finds the airframe by `<id>_<model>`, and the ID must stay 22001 because of the check in item 1.
-4. **SITL parameters.** The board values do not fit SITL:
+4. **SITL parameters (done in Phase 4).** The board values do not fit SITL:
    - `SLA_PWR_SRC 1` points at the PM08-CAN, but SITL only has `battery_simulator`.
    - `SLA_IN_INST` must name the SITL GCS MAVLink instance.
    - `SLA_DATA_STATE` is 0 at revision 16, so the flight configuration check refuses Manual. Decision 1: SITL
@@ -180,6 +197,9 @@ As built (2026-11-29), enabled by `CONFIG_SLAAPS_GZ_OUTPUTS` in `boards/px4/sitl
     budget was not instrumented, so a larger budget is not yet shown to be enough.
   - The one entry with 50 Hz input ran.
   - Phase 4 must settle the SITL input rate and first-command budget, and check the Manual budgets the same way.
+  - Phase 4 found the likely cause (see Phase 4 Results): SLAAPS published two permission decisions at one
+    simulation time, and a bank that read both dropped its permission. With that fixed, Manual ran 4 of 4 at 25 Hz.
+    The bench has not been rerun since the fix.
 - Not yet run: EDF bench and Manual. They need the Phase 4 power and data-record settings and the Phase 1 model.
 
 ### Phase 3: startup and launcher
@@ -243,6 +263,40 @@ Loaded on top of `slaaps_vehicle.params` and `slaaps_outputs.params`. Every over
 - `SLA_FLT_STAGE 1` (captive stage).
 - The single-estimator settings the board needed: `EKF2_MULTI_IMU` and `EKF2_MULTI_MAG` 0, `SENS_IMU_MODE` and
   `SENS_MAG_MODE` 1.
+
+As built (2026-11-29):
+
+- `Tools/slaaps/parameters/slaaps_sitl.params`, loaded last with the launcher's `--params`. Overrides: the synthetic
+  record above; `BAT1_SOURCE 0`, `BAT1_N_CELLS 10`, `SLA_PWR_SRC 0`, `SLA_PWR_INST 0`, `SLA_PWR_ID 1`. The input and
+  stage values match the board and are restated. The estimator settings are already in the board files, so the
+  overlay does not repeat them.
+- Power: `battery_simulator` publishes battery 1 (instance 0, id 1) with source 0, and only while `BAT1_SOURCE` is
+  0; the board sets 1 for the PM08-CAN. Ten cells at PX4's default 3.6 to 4.05 V give 36 to 40.5 V, inside 30 to
+  42 V, and `SIM_BAT_MIN_PCT` (default 50) stops the drain at 38.25 V. No drain parameter was needed.
+- Operator procedure, as on the board: disarmed, set `SLA_CFG_KIND 1`, wait for it to take effect (a few seconds),
+  then increase `SLA_CFG_APPLY`. Changing both at once makes SLAAPS validate the old scope and then discard it
+  (fault 10). Then select SLAAPS Manual with the sticks centred and throttle low, and arm.
+- Fix in `src/modules/slaaps/Slaaps.cpp`: the supervisor no longer republishes an unchanged permission decision at
+  the same instant under a new sequence. Lockstep SITL can run the supervisor twice at one clock value; each bank
+  rejects a new decision sequence that carries no later decision time, so a bank that read both copies lost its
+  permission, and SLAAPS dropped Manual about 100 ms after arming ("control lost, canards hold, EDF ramping off",
+  worker `OutputRejected` at the frame deadline). On the board the clock always advances between cycles, so this
+  never triggers there; a changed decision is still published as before.
+
+Results (2026-11-29, held on the post):
+
+- With the overlay and the profile applied, SLAAPS reports Manual available (captive), power bound at 40.5 V, and
+  pinned input. Commander arms without force-arm; both banks reply to activation in 4 ms (limit 30 ms).
+- Before the fix, Manual dropped after arming in about half of the runs, at 25 and 50 Hz alike. The input, attitude,
+  rate and battery samples were all on time (largest gaps 24, 8, 8 and 12 ms); the failing bank had read a
+  permission with sequence advanced and decision time unchanged.
+- After the fix: 6 of 6 runs at 50 Hz and 4 of 4 at 25 Hz held Manual until the script disarmed.
+- Stick sweep at 25 Hz while armed: full roll stick drives canard 1 to about -10 deg and canard 3 to about +6 deg,
+  following the stick with a rate controller's lag and reversing with it.
+- Host suite 4598 checks in each of debug, release and sanitized: pass. Native `verify_native.py` on the wall-clock
+  test build `/var/tmp/slaaps-native-3qmecvwb` (evidence `/var/tmp/slaaps-native-runtime-vz1pnqyb`): pass, including
+  7157 supervisor, 6320 control and 2744 mixer-output checks. The clean SITL build `/var/tmp/slaaps-native-u89emi4_`
+  held Manual in 3 of 3 runs at 25 Hz.
 
 ### Phase 5: fly it
 
