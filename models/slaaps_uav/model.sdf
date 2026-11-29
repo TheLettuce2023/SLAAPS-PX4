@@ -1,0 +1,648 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="slaaps_uav">
+    <!--
+      SLAAPS UAV - 4-airfoil fixed-wing interceptor with EDF rear thruster.
+
+      COORDINATE FRAME: X=forward (nose), Y=right, Z=up (NED converted to ENU)
+      MASS UNIT: kg, DISTANCE: meters
+
+      Control surfaces: 4 moving airfoils (NACA 0012, 68.8mm chord, 82.6mm span)
+        - servo_0, servo_1: pitch pair (front/rear in X orientation)
+        - servo_2, servo_3: roll pair (left/right in Y orientation)
+        - Hinge: 25% chord (quarter-chord), ±15° deflection
+        - Joint controllers enabled for PX4 integration
+
+      Fixed structure: rigid fuselage + 4 rear stab fins (+ configuration)
+
+      Propulsion: 1x EDF rear thruster (CCW, 90mm fan, 39.2N max static)
+        - motor_0: main rotor
+
+      Inertia from Onshape Mass Properties (whole assembly, kg·m²):
+        mass: 2.238 kg (updated 2026-11-28, was 1.979 kg)
+        CoM: (0.268, 0, 0) m (0.268 m from nose, on centerline)
+        I_xx=0.043182291, I_yy=0.043167841, I_zz=0.003041923 kg·m²
+        I_xy=0.000027877, I_xz=0.000031933, I_yz=0.000069818 kg·m²
+    -->
+
+    <!-- ============================================================
+         RIGID BASE STRUCTURE (fuselage + 4 fixed rear stabilizers)
+         ============================================================ -->
+    <link name="base_link">
+      <inertial>
+        <pose>0.268 0 0 0 0 0</pose>
+        <mass>2.238</mass>
+        <inertia>
+          <ixx>0.043182291</ixx>
+          <iyy>0.043167841</iyy>
+          <izz>0.003041923</izz>
+          <ixy>0.000027877</ixy>
+          <ixz>0.000031933</ixz>
+          <iyz>0.000069818</iyz>
+        </inertia>
+      </inertial>
+
+      <!-- Fuselage + fixed rear stabilizers (all fused, non-moving).
+           Geometry from DroneAssemFull.stl, excluding the 4 control airfoils
+           and impeller (removed prior to export, components identified by
+           triangle count and position). -->
+      <visual name="fixed_visual">
+        <geometry>
+          <mesh>
+            <uri>model://slaaps_uav/meshes/fixed_structure.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.4 0.4 0.42 1</ambient>
+          <diffuse>0.5 0.5 0.52 1</diffuse>
+          <specular>0.6 0.6 0.6 1</specular>
+        </material>
+      </visual>
+
+      <!-- Collision: simple cylinder, axis-aligned along X (fuselage long axis).
+           Approximate: ~100mm diameter, ~490mm length. -->
+      <collision name="base_collision">
+        <pose>0.245 0 0 0 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.050</radius>
+            <length>0.490</length>
+          </cylinder>
+        </geometry>
+      </collision>
+
+    </link>
+
+    <!-- ============================================================
+         CONTROL AIRFOILS (4x NACA 0012, hinged, movable)
+         All hinged at x≈0.399 m (rear wing station)
+         Mounted at positions from CAD: servo 1,2,3,4
+         Deflection limits: ±15° = ±0.2618 rad
+         Hinge axis: along X (fuselage long axis)
+         ============================================================ -->
+
+    <!-- SERVO 0: Control airfoil (from user CAD coords servo 1)
+         Position: at servo rail (85mm diameter = 0.0425m radius), radially outward
+         Roll: 275.5° from Y axis in Y-Z plane (or -84.5°) to extend radially -->
+    <link name="airfoil_front">
+      <pose>0.398936 0.003119 -0.032750 -1.4759 0 0</pose>
+      <inertial>
+        <mass>0.080</mass>
+        <inertia>
+          <ixx>0.00008</ixx>
+          <iyy>0.00012</iyy>
+          <izz>0.00008</izz>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="airfoil_front_visual">
+        <geometry>
+          <mesh>
+            <uri>model://slaaps_uav/meshes/fin.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.1 0.3 0.6 1</ambient>
+          <diffuse>0.15 0.4 0.7 1</diffuse>
+          <specular>0.3 0.3 0.3 1</specular>
+        </material>
+      </visual>
+    </link>
+
+    <joint name="servo_0" type="revolute">
+      <parent>base_link</parent>
+      <child>airfoil_front</child>
+      <axis>
+        <xyz>1 0 0</xyz>  <!-- rotate about fuselage X axis (pitch) -->
+        <limit>
+          <lower>-0.2618</lower>  <!-- -15 deg -->
+          <upper>0.2618</upper>   <!-- +15 deg -->
+        </limit>
+        <dynamics>
+          <damping>0.05</damping>
+          <friction>0.0</friction>
+        </dynamics>
+      </axis>
+    </joint>
+
+    <!-- Joint controller for servo_0: accepts command on /model/slaaps_uav_0/servo_0_controller/cmd_pos -->
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>servo_0</joint_name>
+      <cmd_max>0.2618</cmd_max>
+      <cmd_min>-0.2618</cmd_min>
+      <topic>/model/slaaps_uav_0/servo_0</topic>
+      <p_gain>5.0</p_gain>
+      <i_gain>0.1</i_gain>
+      <d_gain>0.5</d_gain>
+    </plugin>
+
+    <!-- SERVO 1: Control airfoil (from user CAD coords servo 2)
+         Position: at servo rail (85mm diameter = 0.0425m radius), radially outward
+         Roll: 5.5° from Y axis in Y-Z plane to extend radially -->
+    <link name="airfoil_rear">
+      <pose>0.398929 0.032750 0.003118 0.0966 0 0</pose>
+      <inertial>
+        <mass>0.080</mass>
+        <inertia>
+          <ixx>0.00008</ixx>
+          <iyy>0.00012</iyy>
+          <izz>0.00008</izz>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="airfoil_rear_visual">
+        <geometry>
+          <mesh>
+            <uri>model://slaaps_uav/meshes/fin.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.1 0.3 0.6 1</ambient>
+          <diffuse>0.15 0.4 0.7 1</diffuse>
+          <specular>0.3 0.3 0.3 1</specular>
+        </material>
+      </visual>
+    </link>
+
+    <joint name="servo_1" type="revolute">
+      <parent>base_link</parent>
+      <child>airfoil_rear</child>
+      <axis>
+        <xyz>1 0 0</xyz>
+        <limit>
+          <lower>-0.2618</lower>
+          <upper>0.2618</upper>
+        </limit>
+        <dynamics>
+          <damping>0.05</damping>
+          <friction>0.0</friction>
+        </dynamics>
+      </axis>
+    </joint>
+
+    <!-- Joint controller for servo_1 -->
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>servo_1</joint_name>
+      <cmd_max>0.2618</cmd_max>
+      <cmd_min>-0.2618</cmd_min>
+      <topic>/model/slaaps_uav_0/servo_1</topic>
+      <p_gain>5.0</p_gain>
+      <i_gain>0.1</i_gain>
+      <d_gain>0.5</d_gain>
+    </plugin>
+
+    <!-- SERVO 2: Control airfoil (from user CAD coords servo 3)
+         Position: at servo rail (85mm diameter = 0.0425m radius), radially outward
+         Roll: 95.5° from Y axis in Y-Z plane to extend radially -->
+    <link name="airfoil_right">
+      <pose>0.398936 -0.003119 0.032750 1.6450 0 0</pose>
+      <inertial>
+        <mass>0.080</mass>
+        <inertia>
+          <ixx>0.00008</ixx>
+          <iyy>0.00012</iyy>
+          <izz>0.00008</izz>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="airfoil_right_visual">
+        <geometry>
+          <mesh>
+            <uri>model://slaaps_uav/meshes/fin.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.1 0.3 0.6 1</ambient>
+          <diffuse>0.15 0.4 0.7 1</diffuse>
+          <specular>0.3 0.3 0.3 1</specular>
+        </material>
+      </visual>
+    </link>
+
+    <joint name="servo_2" type="revolute">
+      <parent>base_link</parent>
+      <child>airfoil_right</child>
+      <axis>
+        <xyz>1 0 0</xyz>
+        <limit>
+          <lower>-0.2618</lower>
+          <upper>0.2618</upper>
+        </limit>
+        <dynamics>
+          <damping>0.05</damping>
+          <friction>0.0</friction>
+        </dynamics>
+      </axis>
+    </joint>
+
+    <!-- Joint controller for servo_2 -->
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>servo_2</joint_name>
+      <cmd_max>0.2618</cmd_max>
+      <cmd_min>-0.2618</cmd_min>
+      <topic>/model/slaaps_uav_0/servo_2</topic>
+      <p_gain>5.0</p_gain>
+      <i_gain>0.1</i_gain>
+      <d_gain>0.5</d_gain>
+    </plugin>
+
+    <!-- SERVO 3: Control airfoil (from user CAD coords servo 4)
+         Position: at servo rail (85mm diameter = 0.0425m radius), radially outward
+         Roll: 185.5° from Y axis in Y-Z plane (or -174.5°) to extend radially -->
+    <link name="airfoil_left">
+      <pose>0.398936 -0.032750 -0.003118 -3.0450 0 0</pose>
+      <inertial>
+        <mass>0.080</mass>
+        <inertia>
+          <ixx>0.00008</ixx>
+          <iyy>0.00012</iyy>
+          <izz>0.00008</izz>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="airfoil_left_visual">
+        <geometry>
+          <mesh>
+            <uri>model://slaaps_uav/meshes/fin.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.1 0.3 0.6 1</ambient>
+          <diffuse>0.15 0.4 0.7 1</diffuse>
+          <specular>0.3 0.3 0.3 1</specular>
+        </material>
+      </visual>
+    </link>
+
+    <joint name="servo_3" type="revolute">
+      <parent>base_link</parent>
+      <child>airfoil_left</child>
+      <axis>
+        <xyz>1 0 0</xyz>
+        <limit>
+          <lower>-0.2618</lower>
+          <upper>0.2618</upper>
+        </limit>
+        <dynamics>
+          <damping>0.05</damping>
+          <friction>0.0</friction>
+        </dynamics>
+      </axis>
+    </joint>
+
+    <!-- Joint controller for servo_3 -->
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>servo_3</joint_name>
+      <cmd_max>0.2618</cmd_max>
+      <cmd_min>-0.2618</cmd_min>
+      <topic>/model/slaaps_uav_0/servo_3</topic>
+      <p_gain>5.0</p_gain>
+      <i_gain>0.1</i_gain>
+      <d_gain>0.5</d_gain>
+    </plugin>
+
+    <!-- ============================================================
+         REAR EDF THRUSTER (spinning fan)
+         90mm diameter, CCW (looking from behind), on X axis
+         ============================================================ -->
+    <link name="rotor">
+      <pose>0.1343 0 0 0 0 0</pose>
+      <inertial>
+        <mass>0.100</mass>
+        <inertia>
+          <ixx>0.00008</ixx>
+          <iyy>0.00008</iyy>
+          <izz>0.00012</izz>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyz>0</iyz>
+        </inertia>
+      </inertial>
+
+      <!-- EDF rotor geometry from "EDF Impeller 90mm - Part 1.stl" -->
+      <visual name="rotor_visual">
+        <geometry>
+          <mesh>
+            <uri>model://slaaps_uav/meshes/impeller.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.8 0.1 0.1 1</ambient>
+          <diffuse>0.9 0.2 0.2 1</diffuse>
+          <specular>0.5 0.5 0.5 1</specular>
+        </material>
+      </visual>
+    </link>
+
+    <joint name="rotor_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>rotor</child>
+      <axis>
+        <xyz>1 0 0</xyz>  <!-- spin about X (thrust forward) -->
+        <limit>
+          <lower>-1e16</lower>
+          <upper>1e16</upper>
+        </limit>
+      </axis>
+    </joint>
+
+    <!-- ============================================================
+         GAZEBO PLUGINS
+         ============================================================ -->
+
+    <!-- Aerodynamic lift/drag on control surfaces (servo_0, servo_1, servo_2, servo_3).
+         Airfoil: NACA 0012, chord=68.8mm, span=82.6mm, planform area=0.00568 m^2
+         Hinge at 25% chord. Standard lift/drag coefficients. -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>4.5</cla>
+      <cda>0.15</cda>
+      <alpha_stall>0.35</alpha_stall>
+      <cla_stall>-2.0</cla_stall>
+      <cda_stall>-0.5</cda_stall>
+      <cp>0 0 0</cp>
+      <area>0.00568</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 0 1</upward>
+      <link_name>airfoil_front</link_name>
+      <control_joint_name>servo_0</control_joint_name>
+      <cm_delta>0.4</cm_delta>
+    </plugin>
+
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>4.5</cla>
+      <cda>0.15</cda>
+      <alpha_stall>0.35</alpha_stall>
+      <cla_stall>-2.0</cla_stall>
+      <cda_stall>-0.5</cda_stall>
+      <cp>0 0 0</cp>
+      <area>0.00568</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 0 1</upward>
+      <link_name>airfoil_rear</link_name>
+      <control_joint_name>servo_1</control_joint_name>
+      <cm_delta>0.4</cm_delta>
+    </plugin>
+
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>4.5</cla>
+      <cda>0.15</cda>
+      <alpha_stall>0.35</alpha_stall>
+      <cla_stall>-2.0</cla_stall>
+      <cda_stall>-0.5</cda_stall>
+      <cp>0 0 0</cp>
+      <area>0.00568</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 0 1</upward>
+      <link_name>airfoil_right</link_name>
+      <control_joint_name>servo_2</control_joint_name>
+      <cm_delta>0.4</cm_delta>
+    </plugin>
+
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>4.5</cla>
+      <cda>0.15</cda>
+      <alpha_stall>0.35</alpha_stall>
+      <cla_stall>-2.0</cla_stall>
+      <cda_stall>-0.5</cda_stall>
+      <cp>0 0 0</cp>
+      <area>0.00568</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 0 1</upward>
+      <link_name>airfoil_left</link_name>
+      <control_joint_name>servo_3</control_joint_name>
+      <cm_delta>0.4</cm_delta>
+    </plugin>
+
+    <!-- Thrust model for EDF motor.
+         1430 Kv motor, 10S nominal (37V), 4kg static thrust (39.2 N).
+         Motor constant derived from thrust requirement: F = Kmotor * omega_cmd.
+         Spin direction: CCW (cw=0).
+         Topics: subscribes to /model/slaaps_uav/command/motor_speed (0-1 normalized)
+                 publishes motor_speed feedback. -->
+    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_joint</jointName>
+      <linkName>rotor</linkName>
+      <turningDirection>ccw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>5000</maxRotVelocity>
+      <motorConstant>0.000078</motorConstant>
+      <momentConstant>0.01</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic>
+      <motorNumber>0</motorNumber>
+      <rotorDragCoefficient>0.0001</rotorDragCoefficient>
+      <rollingMomentCoefficient>0.000001</rollingMomentCoefficient>
+      <motorSpeedPubTopic>motor_speed</motorSpeedPubTopic>
+      <rotorVelocitySlowdownSim>1</rotorVelocitySlowdownSim>
+    </plugin>
+
+    <!-- ============================================================
+         FUSELAGE AERODYNAMICS (body drag + baseline lift)
+         Applied to base_link. Models fuselage drag coefficient and
+         any angle-of-attack lift from the body.
+         ============================================================ -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>0.5</cla>
+      <cda>0.04</cda>
+      <alpha_stall>0.35</alpha_stall>
+      <cla_stall>0.0</cla_stall>
+      <cda_stall>0.1</cda_stall>
+      <cp>0.268 0 0</cp>
+      <area>0.00785</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 0 1</upward>
+      <link_name>base_link</link_name>
+    </plugin>
+
+    <!-- ============================================================
+         REAR STABILIZER FIN AERODYNAMICS (4 fixed fins in + pattern)
+         Each fin generates lift/drag based on angle of attack.
+         Mounted at different positions around fuselage circumference.
+         ============================================================ -->
+
+    <!-- Rear fin at ~northeast (servo station angle ~95°) -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>3.5</cla>
+      <cda>0.12</cda>
+      <alpha_stall>0.35</alpha_stall>
+      <cla_stall>-1.5</cla_stall>
+      <cda_stall>-0.3</cda_stall>
+      <cp>0.11 -0.0466 -0.0467</cp>
+      <area>0.00450</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 1 0</upward>
+      <link_name>base_link</link_name>
+    </plugin>
+
+    <!-- Rear fin at ~northwest (servo station angle ~185°) -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>3.5</cla>
+      <cda>0.12</cda>
+      <alpha_stall>0.35</alpha_stall>
+      <cla_stall>-1.5</cla_stall>
+      <cda_stall>-0.3</cda_stall>
+      <cp>0.11 0.0466 0.0467</cp>
+      <area>0.00450</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 -1 0</upward>
+      <link_name>base_link</link_name>
+    </plugin>
+
+    <!-- Rear fin at ~southwest (servo station angle ~275°) -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>3.5</cla>
+      <cda>0.12</cda>
+      <alpha_stall>0.35</alpha_stall>
+      <cla_stall>-1.5</cla_stall>
+      <cda_stall>-0.3</cda_stall>
+      <cp>0.11 0.0466 -0.0467</cp>
+      <area>0.00450</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 1 0</upward>
+      <link_name>base_link</link_name>
+    </plugin>
+
+    <!-- Rear fin at ~southeast (servo station angle ~5°) -->
+    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+      <a0>0.0</a0>
+      <cla>3.5</cla>
+      <cda>0.12</cda>
+      <alpha_stall>0.35</alpha_stall>
+      <cla_stall>-1.5</cla_stall>
+      <cda_stall>-0.3</cda_stall>
+      <cp>0.11 -0.0466 0.0467</cp>
+      <area>0.00450</area>
+      <air_density>1.225</air_density>
+      <forward>1 0 0</forward>
+      <upward>0 -1 0</upward>
+      <link_name>base_link</link_name>
+    </plugin>
+
+    <!-- ============================================================
+         SENSORS: IMU, Magnetometer, Barometer, GPS, Airspeed
+         All mounted at CoM on base_link, with explicit topic names
+         for PX4 gz_bridge integration.
+         ============================================================ -->
+
+    <!-- IMU (accelerometer + gyro) at CoM -->
+    <sensor name="imu" type="imu">
+      <always_on>1</always_on>
+      <update_rate>250</update_rate>
+      <pose>0.268 0 0 0 0 0</pose>
+      <topic>imu</topic>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.0003</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.0003</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.0003</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+
+    <!-- Magnetometer (compass) at CoM -->
+    <sensor name="magnetometer" type="magnetometer">
+      <always_on>1</always_on>
+      <update_rate>50</update_rate>
+      <pose>0.268 0 0 0 0 0</pose>
+      <topic>magnetometer</topic>
+      <magnetometer>
+        <x><noise type="gaussian"><mean>0</mean><stddev>0.00008</stddev></noise></x>
+        <y><noise type="gaussian"><mean>0</mean><stddev>0.00008</stddev></noise></y>
+        <z><noise type="gaussian"><mean>0</mean><stddev>0.00008</stddev></noise></z>
+      </magnetometer>
+    </sensor>
+
+    <!-- Barometer / Air Pressure Sensor at CoM -->
+    <sensor name="air_pressure_sensor" type="air_pressure">
+      <always_on>1</always_on>
+      <update_rate>20</update_rate>
+      <pose>0.268 0 0 0 0 0</pose>
+      <topic>air_pressure</topic>
+      <air_pressure>
+        <reference_altitude>0</reference_altitude>
+        <pressure>
+          <noise type="gaussian"><mean>0</mean><stddev>5.0</stddev></noise>
+        </pressure>
+      </air_pressure>
+    </sensor>
+
+    <!-- GPS / GNSS NavSat receiver at CoM -->
+    <sensor name="navsat_sensor" type="gps">
+      <always_on>1</always_on>
+      <update_rate>10</update_rate>
+      <pose>0.268 0 0 0 0 0</pose>
+      <topic>navsat</topic>
+      <gps>
+        <position_sensing>
+          <horizontal>
+            <noise type="gaussian"><mean>0</mean><stddev>2.0</stddev></noise>
+          </horizontal>
+          <vertical>
+            <noise type="gaussian"><mean>0</mean><stddev>3.0</stddev></noise>
+          </vertical>
+        </position_sensing>
+        <velocity_sensing>
+          <horizontal>
+            <noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise>
+          </horizontal>
+          <vertical>
+            <noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise>
+          </vertical>
+        </velocity_sensing>
+      </gps>
+    </sensor>
+
+    <!-- Airspeed sensor at CoM (differential pressure)
+         Estimates true airspeed from vehicle velocity and wind.
+         Requires wind model in world for realistic behavior. -->
+    <sensor name="airspeed_sensor" type="air_speed">
+      <always_on>1</always_on>
+      <update_rate>50</update_rate>
+      <pose>0.268 0 0 0 0 0</pose>
+      <topic>airspeed</topic>
+      <air_speed>
+        <pressure_noise type="gaussian"><mean>0</mean><stddev>1.0</stddev></pressure_noise>
+      </air_speed>
+    </sensor>
+
+  </model>
+</sdf>
