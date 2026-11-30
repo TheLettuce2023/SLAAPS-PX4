@@ -18,6 +18,9 @@
 #   --clean          start from default parameters (new run directory)
 #   --daemon         run PX4 without its shell (for scripts; stop it with px4-shutdown or by killing px4)
 #
+# Under WSL the Gazebo window renders on the GPU (Mesa's D3D12 driver, NVIDIA card preferred); SLAAPS_GZ_CPU=1 keeps
+# Mesa's CPU renderer.
+#
 # Flow: start, connect QGroundControl to UDP <WSL address>:18570, wait until PX4 is ready, select SLAAPS Manual and
 # arm (captive stage), then release. The vehicle leaves at about 20 m/s, 50 m above the ground.
 
@@ -106,6 +109,15 @@ set +u
 source "$build/rootfs/gz_env.sh"
 set -u
 export GZ_SIM_RESOURCE_PATH="$src_root/models:$src_root/worlds:$GZ_SIM_RESOURCE_PATH"
+
+# Render on the GPU under WSL. Without a selection Mesa falls back to its CPU renderer (llvmpipe), even though WSL
+# provides a GPU (/dev/dxg) through Mesa's D3D12 driver. The NVIDIA card is preferred because a laptop may also have
+# an integrated GPU; a name that matches no adapter leaves Mesa's default adapter. SLAAPS_GZ_CPU=1 keeps the CPU
+# renderer, and values already set in the environment win.
+if [[ -z "${SLAAPS_GZ_CPU:-}" && -e /dev/dxg ]]; then
+	export GALLIUM_DRIVER="${GALLIUM_DRIVER:-d3d12}"
+	export MESA_D3D12_DEFAULT_ADAPTER_NAME="${MESA_D3D12_DEFAULT_ADAPTER_NAME:-NVIDIA}"
+fi
 
 # Parameter files apply at every start, after the airframe, in the order given.
 for file in "${params[@]}"; do
