@@ -221,7 +221,7 @@ As built (2026-11-29):
 - **World** `worlds/slaaps_launch.sdf`, on the PX4 default world's settings.
   - The air-start has two steps, because PX4 must see the vehicle at rest while the estimator aligns and the pilot
     arms.
-  - Hold: the model `slaaps_uav_0` starts 50 m above the ground, held by a `DetachableJoint` to a fixed launch post.
+  - Hold: the model `slaaps_uav_0` starts 150 m above the ground (50 m until 2026-11-30), held by a `DetachableJoint` to a fixed launch post.
   - Release: on `/slaaps/air_start/release` the joint detaches. A new Gazebo system then sets 20 m/s along the nose
     for three physics steps (`src/modules/simulation/gz_plugins/air_start`).
   - Height and speed are scenario settings, not vehicle data.
@@ -381,8 +381,28 @@ Enlarged tail fins and drag (2026-11-29):
   3.2 s after release. The EDF torque rolled it to -76 deg by 1.1 s and SLAAPS brought it back to level by 2.9 s; pitch
   held at 12 to 13 deg nose-down (canards below 0.5); 74 m/s at 2.9 s.
 
+EDF thrust lapse, higher start, first flight-path test (2026-11-30):
+
+- EDF thrust lapse with airspeed: a Gazebo system (`src/modules/simulation/gz_plugins/edf_inflow`) applies the
+  momentum-theory ram drag, so the net thrust is Ts * (1 - V / Ve) with Ve = sqrt(Ts / (rho * Ae)). Exhaust area
+  0.00473 m^2 (90% of the impeller's swept area; the nozzle is not in the model), so at full throttle about 30.7 N
+  remains at 25 m/s and 23.2 N at 40 m/s. Modeled, not measured; log 76 suggests the installed thrust may be lower.
+- The launch world holds the vehicle 150 m up: from 50 m a full-thrust flight lasted about 3 s.
+- The launcher selects Mesa's D3D12 driver and the NVIDIA adapter under WSL, so the window renders on the GPU;
+  `SLAAPS_GZ_CPU=1` keeps the CPU renderer.
+- Phase 6 test `scripts/sitl/slaaps_flight_path_test.py`, first full run: FAIL (4 of 9 checks pass). Released at full
+  thrust, SLAAPS caught the EDF roll (-88 deg at 1 s, back to -12 deg by 3 s) and held pitch at 13 to 17 deg
+  nose-down. The lapse limited the speed to 52 m/s at 3 s and 69 m/s at 7 s (74 m/s at 2.9 s before). The vehicle
+  descended the whole time and reached the ground 8 s after release; SLAAPS Manual ended there. The pitch-up input
+  (-0.5 for 2.5 s) raised the nose only 4 deg, and hands-off roll drifted from -12 to +64 deg between 3 and 7 s. The
+  roll checks after 8 s pass on the ground and mean nothing. Estimate: at 50 m/s the modeled thrust is about 18 N
+  against 21.9 N weight, so with no wing the vehicle cannot hold height at that speed on any attitude; the test's
+  height criterion needs a lower throttle or a different profile. Not changed without the lead.
+
 ### Phase 6: repeatable check
 
+- `scripts/sitl/slaaps_flight_path_test.py` (2026-11-30): starts headless, arms on the post, releases at full thrust,
+  flies a fixed stick profile as a pinned MAVLink pilot (system 245) and checks the log. First run: FAIL, see Phase 5.
 - A headless smoke test using pymavlink: send `MANUAL_CONTROL`, enter Manual, and check that canard joint angles
   follow the sticks and that the bank-handled evidence is present.
 - Optionally add it to CI later.
@@ -403,8 +423,8 @@ Enlarged tail fins and drag (2026-11-29):
   fail intermittently on WSL. In the Phase 2 bench runs the banks replied in 4 to 16 ms (4 ms simulation steps). Under
   lockstep the POSIX HRT thread could stall all interval-scheduled work for up to 1 s; that is fixed (Phase 2 result).
   Re-check against the Manual budgets in Phase 5.
-- **Rendering.** The window opens since the WSL 3.0.5 update, but on 2026-11-28 the Gazebo GUI still rendered on
-  the CPU: it loaded Mesa's software renderer and none of WSL's D3D12 GPU libraries. That is slower, and moving it
+- **Rendering.** Fixed 2026-11-30: the launcher selects the D3D12 GPU driver. Before: the window opens since the WSL
+  3.0.5 update, but on 2026-11-28 the Gazebo GUI still rendered on the CPU: it loaded Mesa's software renderer and none of WSL's D3D12 GPU libraries. That is slower, and moving it
   to the GPU is still open.
 
 ## Decisions (project lead, 2026-11-28)
