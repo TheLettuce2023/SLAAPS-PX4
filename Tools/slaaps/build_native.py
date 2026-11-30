@@ -103,6 +103,7 @@ def main():
             # The SITL airframe 22001_gz_slaaps and the air-start Gazebo plugin. Only the plugin's own folder: the
             # gz_plugins folder holds a submodule, whose .git file cannot be copied over the staged one.
             "ROMFS/px4fmu_common/init.d-posix", "src/modules/simulation/gz_plugins/air_start",
+            "src/modules/simulation/gz_plugins/edf_inflow",
         )
         for directory in overlays:
             for path in sorted((ROOT / directory).rglob("*")):
