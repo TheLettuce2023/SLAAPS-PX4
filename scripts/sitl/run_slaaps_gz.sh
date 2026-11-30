@@ -22,7 +22,7 @@
 # Mesa's CPU renderer.
 #
 # Flow: start, connect QGroundControl to UDP <WSL address>:18570, wait until PX4 is ready, select SLAAPS Manual and
-# arm (captive stage), then release. The vehicle leaves at about 20 m/s, 50 m above the ground.
+# arm, then release. The vehicle leaves at about 20 m/s, 150 m above the ground.
 
 set -euo pipefail
 

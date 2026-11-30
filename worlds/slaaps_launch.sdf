@@ -2,7 +2,7 @@
 <!--
   SLAAPS air-start world (docs/SLAAPS_GZ_SITL_PLAN.md, decision 2).
 
-  The SLAAPS model starts 50 m above the ground, held by a fixed joint to the launch post, so PX4 sees it at rest
+  The SLAAPS model starts 150 m above the ground, held by a fixed joint to the launch post, so PX4 sees it at rest
   while the estimator aligns and the pilot enters SLAAPS Manual and arms (captive stage). Release it with
 
     scripts/sitl/run_slaaps_gz.sh release
@@ -78,7 +78,8 @@
     <include>
       <uri>model://slaaps_uav</uri>
       <name>slaaps_uav_0</name>
-      <pose>0 0 50 0 0 0</pose>
+      <!-- Held 150 m up: at full thrust a flight from 50 m reached the ground in about 3 s, too short for a flight path. -->
+      <pose>0 0 150 0 0 0</pose>
     </include>
 
     <!-- Holds the vehicle until release, then gives it its starting speed. Both plugins listen on the same topic. -->
