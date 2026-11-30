@@ -559,6 +559,19 @@
       <rotorVelocitySlowdownSim>1</rotorVelocitySlowdownSim>
     </plugin>
 
+    <!-- EDF thrust loss with airspeed (2026-11-29), momentum theory: T = Ts * (1 - V / Ve), with the static thrust
+         Ts = motorConstant * w^2 and the exhaust velocity Ve = sqrt(Ts / (rho * Ae)). The motor model alone gives the
+         full stand thrust at any speed. Exhaust area Ae 0.00473 m^2: the impeller mesh sweeps 0.00525 m^2 (hub radius
+         18.8 mm, tip 45.0 mm) and the nozzle is assumed at 90% of that, typical for an EDF; the nozzle is not in the
+         model. At full throttle (43.17 N) Ve is about 86 m/s, so about 30.7 N remains at 25 m/s and 23.2 N at 40 m/s.
+         Modeled, not measured: log 76 showed about 24 N at low speed, so the installed thrust may be lower still. -->
+    <plugin filename="libEdfInflowPlugin.so" name="custom::EdfInflowSystem">
+      <joint_name>rotor_joint</joint_name>
+      <motor_constant>0.000078</motor_constant>
+      <exit_area>0.00473</exit_area>
+      <air_density>1.225</air_density>
+    </plugin>
+
 
     <!-- Zero-lift drag (2026-11-29). The LiftDrag elements make drag proportional to angle of attack, so on its own the
          model had almost none in nose-first flight and reached about 100 m/s within 6 s. AdvancedLiftDrag adds CD0 with
